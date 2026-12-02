@@ -138,7 +138,7 @@
       // The prefix run is מספר האחור, the achorayim of the Name as the Ari
       // writes it out (י׳ י״ה יה״ו יהו״ה, עץ חיים שער ל״ד פ״ב); the suffix run
       // weights each letter by its position, the familiar גימטריה מיקום.
-      boneh:     { label: 'מספר האחור · תוספת / Achorayim Gematria (backward)', short: 'achorayim', line: 'Mispar HaAchor Tosefet תוספת', heb: 'אחור', map: hebrew.HEBREW_VALUES,
+      boneh:     { label: 'מספר האחור · תוספת / Achorayim Gematria (backward)', short: 'achorayim', line: 'Mispar HaAchor אחור', heb: 'אחור', map: hebrew.HEBREW_VALUES,
                    term: 'תוספת', termName: 'Tosefet · addition (backward)',
                    source: { quote: 'י׳ י״ה יה״ו יהו״ה', cite: 'האר״י, עץ חיים, שער ל״ד פ״ב' },
                    transform: core.cumulative, building: true, groups: runningPrefixes },
@@ -168,7 +168,7 @@
       // waning. Addition and diminution together are 72 + 58 = 130 = סלם;
       // he calls the secret סלם יעקב, "twelve times the Name" (12×26 = 312),
       // and points to Genesis 28:17.
-      tosefetMigraat: { label: 'תוספת ומגרעת / Addition and Subtraction', short: 'ladder', line: 'Tosefet uMigra\'at תוספת ומגרעת', heb: 'תוספת ומגרעת', map: hebrew.HEBREW_VALUES,
+      tosefetMigraat: { label: 'סלם · תוספת ומגרעת / Ladder (Addition and Subtraction)', short: 'ladder', line: 'Sulam סלם', heb: 'סלם', map: hebrew.HEBREW_VALUES,
                    source: ABULAFIA,
                    transform: core.ladder, building: true, steps: ladderSteps, groups: upAndDown },
       // each letter's ordinal value (א=1 … ת=22) squared on its own, the squares
