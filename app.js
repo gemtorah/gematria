@@ -1954,15 +1954,14 @@
    * word written out with the אחור / סלם / מילוי keys shows how far it has
    * grown. The compare view puts both phrases' counts on one row.
    * With several milui schemes selected the milui view gives one line per
-   * scheme, one under the other. */
+   * scheme, one under the other; the milui view has no count row. */
   const primeTag = (n) => {
     const a = G.analyzeNumber(n);
     if (!a || !a.isPrime) return '';
     return a.primeIndex ? ` [${G.ordinal(a.primeIndex)} prime]` : ' [prime]';
   };
   const countRow = (letters) => `Letters: ${letters}`;
-  /* the milui line of one scheme, and the letter count of the filling it
-   * shows (the second filling when milui d'milui is on) */
+  /* the milui line of one scheme */
   function miluiLine(analysis, schemeKey) {
     const scheme = G.SCHEMES[schemeKey];
     const deep = state.miluiDepth === 2;
@@ -1982,13 +1981,10 @@
       }
       if (spelt.length) { words.push(spelt.join(' ')); words2.push(spelt2.join(' ')); }
     }
-    const shown = (deep ? words2 : words).join(' ').split(/\s+/).filter(Boolean);
-    const letters = shown.reduce((a, w) => a + Array.from(G.stripMarks(w)).length, 0);
-    const line = words.join(' ') +
+    return words.join(' ') +
       (deep ? ` - ${words2.join(' ')}` : '') + ` = ${total}${primeTag(total)}` +
       ` (${deep ? "Milui d'Milui" : 'Milui'}` +
       ` ${scheme.name} ${scheme.heb}) - ${state.text.trim()}`;
-    return { line, letters };
   }
   function buildShortLine(analysis) {
     if (state.view === 'compare') {
@@ -2007,13 +2003,8 @@
       return lines.join('\n');
     }
     if (state.view === 'milui') {
-      // one line per selected scheme, in the pills' order, then a single
-      // count row — one number when every filling is the same length
-      const rows = selectedSchemes().map((k) => miluiLine(analysis, k));
-      const counts = rows.map((r) => r.letters);
-      const same = counts.every((c) => c === counts[0]);
-      return rows.map((r) => r.line).join('\n') +
-        `\n${countRow(same ? counts[0] : counts.join(' vs '))}`;
+      // one line per selected scheme, in the pills' order; no count row
+      return selectedSchemes().map((k) => miluiLine(analysis, k)).join('\n');
     }
     const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
     const spec = G.CIPHERS[analysis.script][cipherKey];
