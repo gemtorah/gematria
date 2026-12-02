@@ -340,6 +340,12 @@ select:focus { border-color: rgba(217, 171, 74, 0.55); }
   background: rgba(217, 171, 74, 0.12);
   box-shadow: 0 0 0 3px rgba(217, 171, 74, 0.1);
 }
+/* picked alongside the drawn scheme (multi-select) — included in Copy Line */
+.scheme-pill.picked {
+  border-color: var(--gold);
+  border-style: dashed;
+  background: rgba(217, 171, 74, 0.06);
+}
 /* a prime total gets the same red border as the milui boxes and insight cards */
 .scheme-pill.prime { border-color: var(--prime); box-shadow: inset 0 0 0 1px var(--prime); }
 .scheme-pill.active.prime {

@@ -16,6 +16,8 @@
     view: 'values',                      // 'values' | 'milui' | 'compare'
     shape: 'square',
     scheme: 'standard',
+    schemeSet: new Set(),                // further schemes picked for Copy Line
+    multiScheme: false,                  // Multi pill on: a click adds/removes
     miluiDepth: 1,                       // 1 = milui, 2 = milui d'milui
     cipher: { ...G.DEFAULT_CIPHER },     // selected cipher key per script
   };
@@ -968,6 +970,26 @@
     });
   }
 
+  /* state.scheme is the scheme the figure draws; state.schemeSet holds the
+   * other schemes picked alongside it (never state.scheme itself). */
+  const selectedSchemes = () => Object.keys(G.SCHEMES)
+    .filter((k) => k === state.scheme || state.schemeSet.has(k));
+
+  function pickScheme(key, add) {
+    if (!add) { state.scheme = key; state.schemeSet.clear(); return; }
+    if (key === state.scheme) {
+      // dropping the drawn scheme hands the figure to another picked one;
+      // the last scheme standing stays selected
+      const next = selectedSchemes().find((k) => k !== key);
+      if (next) { state.schemeSet.delete(next); state.scheme = next; }
+    } else if (state.schemeSet.has(key)) {
+      state.schemeSet.delete(key);
+    } else {
+      state.schemeSet.add(state.scheme);
+      state.scheme = key;                // the figure follows the latest pick
+    }
+  }
+
   function syncSchemes(analysis) {
     const box = $('schemes');
     const show = state.view === 'milui' || state.view === 'compare';
@@ -975,17 +997,36 @@
     box.innerHTML = '';
     if (!show) return;
     if (state.view === 'compare') { buildComparePills(box); return; }
+    // Multi: clicks add or remove a scheme instead of switching to it; the
+    // picked schemes each give a row in Copy Line. Ctrl/⌘/Shift-click does
+    // the same without turning the mode on.
+    const multi = document.createElement('button');
+    multi.className = 'scheme-pill edit-pill' + (state.multiScheme ? ' active' : '');
+    multi.title = 'Select several schemes — Copy Line then gives one line per ' +
+      'scheme. Ctrl/⌘/Shift-click a scheme does the same.';
+    multi.innerHTML = '<span class="s-name">☰ Multi</span>' +
+      `<span class="s-heb">${selectedSchemes().length} selected</span>`;
+    multi.addEventListener('click', () => {
+      state.multiScheme = !state.multiScheme;
+      if (!state.multiScheme) state.schemeSet.clear();
+      render();
+    });
+    box.appendChild(multi);
     for (const [key, spec] of Object.entries(G.SCHEMES)) {
       const b = document.createElement('button');
       const t = state.miluiDepth === 2
         ? G.miluiDmiluiTotal(state.text, key)
         : G.miluiTotal(state.text, key);
       b.className = 'scheme-pill' + (key === state.scheme ? ' active' : '') +
+        (state.schemeSet.has(key) ? ' picked' : '') +
         (isPrime(t) ? ' prime' : '');
       b.innerHTML = `<span class="s-name">${spec.name}</span>` +
         `<span class="s-heb">${spec.heb}</span>` +
         `<span class="s-total">${t.toLocaleString()}</span>`;
-      b.addEventListener('click', () => { state.scheme = key; render(); });
+      b.addEventListener('click', (e) => {
+        pickScheme(key, state.multiScheme || e.ctrlKey || e.metaKey || e.shiftKey);
+        render();
+      });
       box.appendChild(b);
     }
     const edit = document.createElement('button');
@@ -1911,13 +1952,44 @@
    * a prime total is tagged with its index: ג = ג|3| = 3 [2nd prime] (…)
    * A second row counts the letters the line adds up — Letters: 4 — so a
    * word written out with the אחור / סלם / מילוי keys shows how far it has
-   * grown. The compare view puts both phrases' counts on one row. */
+   * grown. The compare view puts both phrases' counts on one row.
+   * With several milui schemes selected the milui view gives one line per
+   * scheme, one under the other. */
   const primeTag = (n) => {
     const a = G.analyzeNumber(n);
     if (!a || !a.isPrime) return '';
     return a.primeIndex ? ` [${G.ordinal(a.primeIndex)} prime]` : ' [prime]';
   };
   const countRow = (letters) => `Letters: ${letters}`;
+  /* the milui line of one scheme, and the letter count of the filling it
+   * shows (the second filling when milui d'milui is on) */
+  function miluiLine(analysis, schemeKey) {
+    const scheme = G.SCHEMES[schemeKey];
+    const deep = state.miluiDepth === 2;
+    let total = 0;
+    const words = [], words2 = [];
+    for (const word of analysis.words.filter((w) => w.script === 'he')) {
+      const spelt = [], spelt2 = [];
+      for (const letter of word.kept) {
+        const key = G.stripMarks(letter);
+        const sp = G.chooseSpelling(key, schemeKey);
+        if (!sp) continue;
+        total += deep ? G.miluiDmiluiValue(key, schemeKey) : G.spellingValue(sp);
+        spelt.push(sp);
+        // second filling: every letter of the first spelling spelled again
+        if (deep) spelt2.push(Array.from(sp)
+          .map((c) => G.chooseSpelling(c, schemeKey)).join(' '));
+      }
+      if (spelt.length) { words.push(spelt.join(' ')); words2.push(spelt2.join(' ')); }
+    }
+    const shown = (deep ? words2 : words).join(' ').split(/\s+/).filter(Boolean);
+    const letters = shown.reduce((a, w) => a + Array.from(G.stripMarks(w)).length, 0);
+    const line = words.join(' ') +
+      (deep ? ` - ${words2.join(' ')}` : '') + ` = ${total}${primeTag(total)}` +
+      ` (${deep ? "Milui d'Milui" : 'Milui'}` +
+      ` ${scheme.name} ${scheme.heb}) - ${state.text.trim()}`;
+    return { line, letters };
+  }
   function buildShortLine(analysis) {
     if (state.view === 'compare') {
       const both = compareSections();
@@ -1935,33 +2007,13 @@
       return lines.join('\n');
     }
     if (state.view === 'milui') {
-      const scheme = G.SCHEMES[state.scheme];
-      const deep = state.miluiDepth === 2;
-      let total = 0;
-      const words = [], words2 = [];
-      for (const word of analysis.words.filter((w) => w.script === 'he')) {
-        const spelt = [], spelt2 = [];
-        for (const letter of word.kept) {
-          const key = G.stripMarks(letter);
-          const sp = G.chooseSpelling(key, state.scheme);
-          if (!sp) continue;
-          total += deep ? G.miluiDmiluiValue(key, state.scheme) : G.spellingValue(sp);
-          spelt.push(sp);
-          // second filling: every letter of the first spelling spelled again
-          if (deep) spelt2.push(Array.from(sp)
-            .map((c) => G.chooseSpelling(c, state.scheme)).join(' '));
-        }
-        if (spelt.length) { words.push(spelt.join(' ')); words2.push(spelt2.join(' ')); }
-      }
-      // the count row measures the filling the line shows (the second
-      // filling when milui d'milui is on), not the word it came from
-      const shown = (deep ? words2 : words).join(' ').split(/\s+/).filter(Boolean);
-      const letters = shown.reduce((a, w) => a + Array.from(G.stripMarks(w)).length, 0);
-      return words.join(' ') +
-        (deep ? ` - ${words2.join(' ')}` : '') + ` = ${total}${primeTag(total)}` +
-        ` (${deep ? "Milui d'Milui" : 'Milui'}` +
-        ` ${scheme.name} ${scheme.heb}) - ${state.text.trim()}` +
-        `\n${countRow(letters)}`;
+      // one line per selected scheme, in the pills' order, then a single
+      // count row — one number when every filling is the same length
+      const rows = selectedSchemes().map((k) => miluiLine(analysis, k));
+      const counts = rows.map((r) => r.letters);
+      const same = counts.every((c) => c === counts[0]);
+      return rows.map((r) => r.line).join('\n') +
+        `\n${countRow(same ? counts[0] : counts.join(' vs '))}`;
     }
     const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
     const spec = G.CIPHERS[analysis.script][cipherKey];
