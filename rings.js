@@ -122,12 +122,12 @@
   const isPrime = (n) => { const a = G.analyzeNumber(n); return !!(a && a.isPrime); };
   const depthName = () => (state.depth === 2 ? "Milui d'Milui" : 'Milui');
   const schemeName = (key) => `${G.SCHEMES[key].name} ${G.SCHEMES[key].heb}`;
-  // the letter table the fillings are valued with. It is labelled as values
-  // and led by its English name, so it can't be read as a second scheme
-  // (Standard רגיל · קטן) or run together with the scheme's Hebrew tag; the
-  // regular table is the default and goes unnamed, as in the studio's line
+  // the letter table the fillings are valued with, by the studio's short
+  // Hebrew tag. It is labelled as values so it can't be read as a second
+  // scheme (Standard רגיל · קטן); the regular table is the default and goes
+  // unnamed, as in the studio's line
   const tableName = (spec) => (spec === G.CIPHERS.he[G.DEFAULT_CIPHER.he] ? ''
-    : `, values: ${[spec.line, spec.heb].filter(Boolean).join(' ') || spec.label}`);
+    : `, values: ${spec.heb || spec.line || spec.label}`);
 
   /* ---- drawing -------------------------------------------------------------- */
   const HUB = 54;                  // radius of the centre disc holding the word
