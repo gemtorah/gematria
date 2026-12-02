@@ -108,10 +108,15 @@
     const hit = Object.values(G.CIPHERS[script]).find((c) =>
       c.building && c.groups === SHAPES[shape].groups && c.map === spec.map);
     const base = hit ? (hit.line || hit.label) : SHAPES[shape].name;
-    // a Hebrew figure always names its letter table by the studio's short
-    // tag (רגיל, סדרי, קטן …), the regular one included; the Greek and
-    // English registry names already say theirs (Eng. Ladder Ord.)
-    if (script === 'he') return `${base} · ${spec.heb || spec.line || spec.label}`;
+    // a Hebrew figure names its letter table by the studio's short tag
+    // (סדרי, קטן …), labelled as values so it can't be read as part of the
+    // run's own name (Sulam סלם · קטן); the regular table is the default
+    // and goes unnamed, as on the Rings page. The Greek and English
+    // registry names already say theirs (Eng. Ladder Ord.)
+    if (script === 'he') {
+      return spec === G.CIPHERS.he[G.DEFAULT_CIPHER.he] ? base
+        : `${base}, values: ${spec.heb || spec.line || spec.label}`;
+    }
     if (hit) return base;
     // Greek and English runs without a registry name are named the way
     // the registry names its own — script, run, table (Gr. Building Ord.)
