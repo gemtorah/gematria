@@ -102,8 +102,8 @@
   const valuesSpec = (script) =>
     G.CIPHERS[script][state.values[script]] || G.CIPHERS[script][G.DEFAULT_CIPHER[script]];
 
-  // the registry cipher this shape + table pair already is, if any
-  // (ladder + regular values = תוספת ומגרעת), for the studio's own name
+  // the registry cipher this shape + table pair already is, if any, for the
+  // studio's own name (Greek and English only — see below)
   const registryName = (script, shape, spec) => {
     const hit = Object.values(G.CIPHERS[script]).find((c) =>
       c.building && c.groups === SHAPES[shape].groups && c.map === spec.map);
@@ -113,9 +113,13 @@
     // run's own name (Sulam סלם · קטן); the regular table is the default
     // and goes unnamed, as on the Rings page. The Greek and English
     // registry names already say theirs (Eng. Ladder Ord.)
+    // A Hebrew shape keeps its own name under every table — the regular
+    // one included, where the registry would call it something else
+    // (ladder + regular values = תוספת ומגרעת).
     if (script === 'he') {
-      return spec === G.CIPHERS.he[G.DEFAULT_CIPHER.he] ? base
-        : `${base}, values: ${spec.heb || spec.line || spec.label}`;
+      const own = SHAPES[shape].name;
+      return spec === G.CIPHERS.he[G.DEFAULT_CIPHER.he] ? own
+        : `${own}, values: ${spec.heb || spec.line || spec.label}`;
     }
     if (hit) return base;
     // Greek and English runs without a registry name are named the way
