@@ -57,7 +57,7 @@
           tosefetMigraat: 330, pratiSiduri: 246 },
     el: { isopsephy: 237, ordinal: 200, building: 218, ladder: 330 },
     en: { sumerian: 237, ordinal: 200, reverse: 188, atbash: 188, reduction: 174,
-          isopsephy: 152, building: 218, buildingSumerian: 259, ladder: 330, ladderSumerian: 305 },
+          isopsephy: 152, agrippa: 276, building: 218, buildingSumerian: 259, ladder: 330, ladderSumerian: 305 },
   };
   const DEFAULT_SAT = 72;                           // saturation of the stock hues
 

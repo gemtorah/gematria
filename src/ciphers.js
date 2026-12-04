@@ -200,6 +200,10 @@
       reduction: { label: 'English Small (Pythagorean)', short: 'reduced', line: 'Eng. Small',
                    map: english.ENGLISH_REDUCTION },
       isopsephy: { label: 'English Isopsephy',       short: 'tiered', line: 'Eng. Isop.',   map: english.ENGLISH_ISOPSEPHY },
+      // Agrippa's Latin gematria (De occulta philosophia II.20): the Latin
+      // alphabet on the units–tens–hundreds ladder, with J 600, V 700 and
+      // W 900 after Z — the table calculators list as "Latin" or "Jewish"
+      agrippa:   { label: 'Latin Agrippa',           short: 'Agrippa', line: 'Lat. Agrippa', map: english.ENGLISH_AGRIPPA },
       building:  { label: 'English Building Ordinal Gematria', short: 'A=1 building', line: 'Eng. Building Ord.', map: english.ENGLISH_ORDINAL,
                    transform: core.cumulative, building: true, groups: runningPrefixes },
       buildingSumerian: { label: 'English Building Sumerian Gematria', short: 'A=6 building', line: 'Eng. Building Sumer.', map: english.ENGLISH_SUMERIAN,
@@ -367,6 +371,9 @@
       'english atbash mirror labels broken');
     assert(phraseSum('Genesis', CIPHERS.en.atbash.map) === 111, 'english atbash: Genesis != 111');
     assert(phraseSum('Genesis', CIPHERS.en.reduction.map) === 33, 'english small: Genesis != 33');
+    // Agrippa witnesses: Jesus = 600+5+90+200+90 = 985, Genesis = 246
+    assert(phraseSum('Jesus', CIPHERS.en.agrippa.map) === 985 &&
+      phraseSum('Genesis', CIPHERS.en.agrippa.map) === 246, 'agrippa: Jesus != 985 or Genesis != 246');
   })();
 
   // Abulafia's triad in the order the studio lays it out: מגרעת · שווי · תוספת

@@ -1,6 +1,6 @@
 /* ==========================================================================
  * alphabet-english.js — English cipher tables (ordinal, Sumerian, reverse,
- * atbash, small/Pythagorean, tiered isopsephy). Part of the Gematria module set (see gematria.js).
+ * atbash, small/Pythagorean, tiered isopsephy, Agrippa's Latin). Part of the Gematria module set (see gematria.js).
  * ========================================================================== */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
@@ -40,8 +40,28 @@
     ENGLISH_ATBASH_LETTER[L.toUpperCase()] = m.toUpperCase();
   });
 
+  // Agrippa's Latin gematria (De occulta philosophia II.20): the 23 letters
+  // of the Latin alphabet take the units, tens and hundreds in order — a–i
+  // 1–9, k–s 10–90, t v x y z 100–500 — and the four hundreds left over go
+  // to the letters Latin lacked: consonant I (J) 600, consonant V 700, HI
+  // 800 and HV (W) 900. Vowel V is U = 200; HI is a digraph, so no single
+  // letter carries 800. Jesus = 600+5+90+200+90 = 985.
+  const AGRIPPA_ORDER = Array.from('abcdefghiklmnopqrstuxyzjv');
+  const ENGLISH_AGRIPPA = {};
+  AGRIPPA_ORDER.forEach((L, i) => {
+    ENGLISH_AGRIPPA[L] = tiered(i);
+    ENGLISH_AGRIPPA[L.toUpperCase()] = ENGLISH_AGRIPPA[L];
+  });
+  ENGLISH_AGRIPPA.w = ENGLISH_AGRIPPA.W = 900;
+
   /* ---- load-time validation (fail loudly) --------------------------------- */
   (function validate() {
+    assert(Object.keys(ENGLISH_AGRIPPA).length === 52, 'agrippa table incomplete');
+    assert(ENGLISH_AGRIPPA['i'] === 9 && ENGLISH_AGRIPPA['k'] === 10 &&
+      ENGLISH_AGRIPPA['s'] === 90 && ENGLISH_AGRIPPA['t'] === 100 &&
+      ENGLISH_AGRIPPA['u'] === 200 && ENGLISH_AGRIPPA['Z'] === 500 &&
+      ENGLISH_AGRIPPA['J'] === 600 && ENGLISH_AGRIPPA['v'] === 700 &&
+      ENGLISH_AGRIPPA['w'] === 900, 'agrippa i/k/s/t/u/z/j/v/w values broken');
     assert(ENGLISH_SUMERIAN['z'] === 156, 'sumerian z != 156');
     assert(ENGLISH_ISOPSEPHY['z'] === 800, 'isopsephy z != 800');
     assert(ENGLISH_REVERSE['A'] === 26, 'reverse A != 26');
@@ -56,6 +76,6 @@
   return {
     ENGLISH_ORDER, ENGLISH_ORDINAL, ENGLISH_SUMERIAN,
     ENGLISH_REVERSE, ENGLISH_ISOPSEPHY, ENGLISH_REDUCTION,
-    ENGLISH_ATBASH, ENGLISH_ATBASH_LETTER,
+    ENGLISH_ATBASH, ENGLISH_ATBASH_LETTER, ENGLISH_AGRIPPA,
   };
 });
