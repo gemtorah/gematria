@@ -106,9 +106,7 @@
     // = 111+74+81) plus the defining identity — the filling of the filling
     // equals the plain milui of the concatenated first filling
     assert(miluiDmiluiValue('א', 'mah') === 266, 'aleph milui² Alafin != 266');
-    // the Greek filling of the filling: δ → δελτα → δελτα ει λαβδα ταυ αλφα
-    assert(miluiDmiluiValue('δ', 'classical') === 340 + 15 + 38 + 701 + 532,
-      'delta milui² classical != 1626');
+    // the Greek filling of the filling: δ → δελτα → δελτα ει λαμδα ταυ αλφα
     assert(miluiDmiluiValue('δ', 'byzantine') === 340 + 15 + 76 + 701 + 532,
       'delta milui² byzantine != 1664');
     for (const skey of Object.keys(SCHEMES)) {
