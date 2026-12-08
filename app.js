@@ -899,14 +899,14 @@
         const sp = spelling || G.chooseSpelling(key, state.scheme);
         if (sp) {
           const parts = Array.from(sp).map((c) => `${c}‏(${G.spellingLetterValue(c)})`).join(' + ');
-          html += `<div class="t-sub">milui <span class="t-milui">${sp}</span> = ` +
+          html += `<div class="t-sub">${terms(script).low[0]} <span class="t-milui">${sp}</span> = ` +
             `${parts} = <b>${G.spellingValue(sp)}</b></div>`;
           if (state.view === 'milui' && state.miluiDepth === 2) {
             const parts2 = Array.from(sp).map((c) => {
               const s2 = G.chooseSpelling(c, state.scheme);
               return `${s2}‏(${G.spellingValue(s2)})`;
             }).join(' + ');
-            html += `<div class="t-sub">milui² ${parts2} = ` +
+            html += `<div class="t-sub">${terms(script).low[1]} ${parts2} = ` +
               `<b>${G.miluiDmiluiValue(key, state.scheme)}</b></div>`;
           }
         }
@@ -987,6 +987,21 @@
   /* state.scheme is the scheme the figure draws; state.schemeSet holds the
    * other schemes picked alongside it (never state.scheme itself). */
   const schemes = () => G.schemesFor(state.miluiScript);
+  /* what the letter-name view is called in each script, indexed by depth
+   * (0 = the names, 1 = the names of the names): Hebrew מילוי, Greek
+   * ὀνόματα — the names of the letters, as Marcus' Delta is spelled out */
+  const NAME_TERMS = {
+    he: { tab: 'Milui מילוי', depth: ['מילוי Milui', 'מילוי דמילוי Milui²'],
+          title: ['מילוי · Milui', "מילוי דמילוי · Milui d'Milui"],
+          name: ['Milui', "Milui d'Milui"], short: ['Milui', 'Milui²'],
+          low: ['milui', 'milui²'], lowLong: ['milui', "milui d'milui"] },
+    el: { tab: 'Onomata ὀνόματα', depth: ['ὀνόματα Onomata', 'ὀνόματα ὀνομάτων Onomata²'],
+          title: ['ὀνόματα · Letter Names', 'ὀνόματα ὀνομάτων · Names of the Names'],
+          name: ['Onomata', 'Onomata Onomaton'], short: ['Onomata', 'Onomata²'],
+          low: ['onomata', 'onomata²'], lowLong: ['onomata', 'onomata onomaton'] },
+  };
+  const terms = (script) => NAME_TERMS[script || state.miluiScript] || NAME_TERMS.he;
+  const depthIx = () => (state.miluiDepth === 2 ? 1 : 0);
   const selectedSchemes = () => Object.keys(schemes())
     .filter((k) => k === state.scheme || state.schemeSet.has(k));
 
@@ -1601,6 +1616,12 @@
       $('config-card').hidden = true;
     }
     if (!(state.scheme in schemes())) state.scheme = 'standard';
+    // the tab and depth buttons take the name the phrase's script gives the view
+    const tm = terms(hasNames ? analysis.script : 'he');
+    miluiTab.textContent = tm.tab;
+    document.querySelectorAll('#depth-seg button').forEach((b) => {
+      b.textContent = tm.depth[Number(b.dataset.depth) - 1];
+    });
     document.querySelectorAll('#view-seg button').forEach((b) =>
       b.classList.toggle('active', b.dataset.view === state.view));
     $('cipher-group').style.display = state.view === 'milui' || compare ? 'none' : '';
@@ -1662,14 +1683,12 @@
     } else if (analysis.letters && state.view === 'milui') {
       const mil = renderMilui(analysis);
       art = mil.svg;
-      title = (state.miluiScript === 'el'
-        ? (state.miluiDepth === 2 ? "Greek Letter Names² · Milui d'Milui" : 'Greek Letter Names · Milui')
-        : state.miluiDepth === 2 ? "מילוי דמילוי · Milui d'Milui" : 'מילוי · Milui') +
+      title = terms().title[depthIx()] +
         ` — ${schemes()[state.scheme].name} ${schemes()[state.scheme].heb}`;
       // one insight entry per scheme pill, in pill order, the selected
       // scheme's block carrying the total drawn on the stage
       facts = Object.entries(schemes()).map(([key, spec]) => ({
-        label: `${state.miluiDepth === 2 ? 'Milui²' : 'Milui'} · ${spec.name} ${spec.heb}`,
+        label: `${terms().short[depthIx()]} · ${spec.name} ${spec.heb}`,
         value: key === state.scheme ? mil.total
           : state.miluiDepth === 2 ? G.miluiDmiluiTotal(state.text, key)
           : G.miluiTotal(state.text, key),
@@ -1857,7 +1876,8 @@
     if (state.view === 'milui') {
       const scheme = schemes()[state.scheme];
       const deep = state.miluiDepth === 2;
-      lines.push(`View: ${deep ? "Milui d'Milui" : 'Milui'}` +
+      const tm = terms(), dx = depthIx();
+      lines.push(`View: ${tm.name[dx]}` +
         ` ${scheme.name} ${scheme.heb}`, rule);
       let total = 0;
       for (const word of analysis.words.filter((w) => w.script === state.miluiScript)) {
@@ -1870,7 +1890,7 @@
           if (deep) {
             const v = G.miluiDmiluiValue(key, state.scheme);
             sub += v;
-            rows.push(`  ${key} → ${sp} — milui² ${v}`);
+            rows.push(`  ${key} → ${sp} — ${tm.low[1]} ${v}`);
             for (const c of sp) {
               const sp2 = G.chooseSpelling(c, state.scheme);
               const parts = Array.from(sp2).map((x) => `${x}(${G.spellingLetterValue(x)})`).join(' + ');
@@ -1884,13 +1904,13 @@
           }
         }
         total += sub;
-        lines.push(`${word.raw} — ${deep ? 'milui²' : 'milui'} ${sub}`, ...rows, '');
+        lines.push(`${word.raw} — ${tm.low[dx]} ${sub}`, ...rows, '');
       }
-      lines.push(`${deep ? "Milui d'milui" : 'Milui'} total: ${total}`,
+      lines.push(`${tm.name[dx]} total: ${total}`,
         ...numberLines(total),
         `Digital root: ${G.digitalRoot(total)}`);
       // every scheme's total, matching the scheme pills and the insights card
-      lines.push('', `All ${deep ? "milui d'milui" : 'milui'} schemes:`,
+      lines.push('', `All ${tm.lowLong[dx]} schemes:`,
         ...Object.entries(schemes()).map(([key, sp]) => `  ${sp.name} ${sp.heb}: ` +
           (deep ? G.miluiDmiluiTotal(state.text, key) : G.miluiTotal(state.text, key))));
     } else {
@@ -2009,7 +2029,7 @@
     }
     return words.join(' ') +
       (deep ? ` - ${words2.join(' ')}` : '') + ` = ${total}${primeTag(total)}` +
-      ` (${deep ? "Milui d'Milui" : 'Milui'}` +
+      ` (${terms().name[depthIx()]}` +
       ` ${scheme.name} ${scheme.heb}) - ${state.text.trim()}`;
   }
   function buildShortLine(analysis) {

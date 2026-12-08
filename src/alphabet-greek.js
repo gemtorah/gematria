@@ -19,8 +19,8 @@
 
   const GREEK_VALUES = {};
   const GREEK_ORDINALS = {};
-  // Small (the Greek מספר קטן): each value stripped of its zeros to the
-  // single digit it stands on — the πυθμήν, "root", of the letter — so
+  // Pythmenes: each value stripped of its zeros to the single digit it
+  // stands on — the πυθμήν, "root", of the letter (the rule of מספר קטן) — so
   // α ι ρ = 1, β κ σ = 2 … θ ϙ ϡ = 9. Ιησους = 1+8+2+7+4+2 = 24.
   const GREEK_SMALL = {};
   GREEK_ORDER.forEach((L, i) => {
