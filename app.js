@@ -18,6 +18,7 @@
     scheme: 'standard',
     schemeSet: new Set(),                // further schemes picked for Copy Line
     multiScheme: false,                  // Multi pill on: a click adds/removes
+    miluiScript: 'he',                   // script whose letter names the milui view spells
     miluiDepth: 1,                       // 1 = milui, 2 = milui d'milui
     cipher: { ...G.DEFAULT_CIPHER },     // selected cipher key per script
   };
@@ -567,20 +568,29 @@
   function renderMilui(analysis) {
     const S = 60, SP = S * 0.28;
     const deep = state.miluiDepth === 2;
-    const hebWords = analysis.words.filter((w) => w.script === 'he');
+    const hebWords = analysis.words.filter((w) => w.script === state.miluiScript);
+    // Greek names run left to right and reach seven letters (ομικρον), so
+    // its blocks advance rightward and widen to the longest name on stage
+    const ltr = state.miluiScript !== 'he';
+    const dir = ltr ? 1 : -1;
 
     // depth 2: block height follows the longest first-level spelling in the
     // phrase, so grand subtotals align across blocks
     const ROW = S * 0.64;
-    let maxK = 2;
-    if (deep) {
-      for (const w of hebWords) for (const letter of w.kept) {
-        const sp = G.chooseSpelling(letter, state.scheme);
-        if (sp) maxK = Math.max(maxK, Array.from(sp).length);
+    let maxK = 2, maxK2 = 2;
+    for (const w of hebWords) for (const letter of w.kept) {
+      const sp = G.chooseSpelling(letter, state.scheme);
+      if (!sp) continue;
+      maxK = Math.max(maxK, Array.from(sp).length);
+      for (const c of sp) {
+        maxK2 = Math.max(maxK2, Array.from(G.chooseSpelling(c, state.scheme)).length);
       }
     }
-    const blockW = deep ? S * 2.3 : S;
-    const COL = deep ? blockW + S * 0.3 : S + SP;
+    const baseW = deep ? S * 2.3 : S;
+    const blockW = !ltr ? baseW
+      : deep ? Math.max(baseW, S * 0.62 + maxK2 * S * 0.36)
+      : Math.max(baseW, maxK * S * 0.36);
+    const COL = deep ? blockW + S * 0.3 : blockW + SP;
     const BLOCK_H = deep ? S * 1.82 + maxK * ROW : S * 2.7;
     const LINEGAP = S * 0.5;
     const LINESTEP = BLOCK_H + LINEGAP + S * 0.6;
@@ -588,7 +598,7 @@
     // aim for a wide ~2.4:1 banner instead, capped at 2× the frame's natural
     // column count so blocks stay legible in the viewport
     const letterCount = hebWords.reduce((a, w) => a + w.kept.length, 0);
-    const frameCols = cellsPerLine(deep ? 235 : 95);
+    const frameCols = cellsPerLine(Math.round((deep ? 235 : 95) * blockW / baseW));
     const aspectCols = Math.ceil(Math.sqrt(3.2 * letterCount * LINESTEP / COL));
     const lines = wrapWords(hebWords, Math.min(Math.max(frameCols, aspectCols), frameCols * 2));
 
@@ -597,7 +607,7 @@
 
     lines.forEach((lineWords, li) => {
       const yTop = li * LINESTEP;
-      let cx = 0;                                   // columns advance leftward (RTL)
+      let cx = 0;                                   // columns advance leftward (RTL), rightward for Greek
       for (const word of lineWords) {
         for (const letter of word.kept) {
           const spelling = G.chooseSpelling(letter, state.scheme);
@@ -607,15 +617,16 @@
             : G.spellingValue(spelling);
           const g = el('g', { class: 'cell' });
           g.style.setProperty('--d', `${delay}ms`); delay += 45;
-          if (deep) drawMiluiBlock2(g, cx, yTop, letter, spelling, S, maxK);
-          else drawMiluiBlock(g, cx, yTop, letter, spelling, S, SP);
-          attachTip(g, 'he', letter, G.getValues(letter, G.HEBREW_VALUES).values[0], spelling);
+          if (deep) drawMiluiBlock2(g, cx, yTop, letter, spelling, S, maxK, blockW, ltr);
+          else drawMiluiBlock(g, cx, yTop, letter, spelling, S, SP, blockW, ltr);
+          attachTip(g, state.miluiScript, letter,
+            G.getValues(letter, ltr ? G.GREEK_VALUES : G.HEBREW_VALUES).values[0], spelling);
           root.appendChild(g);
           minX = Math.min(minX, cx - blockW / 2 - SP);
           maxX = Math.max(maxX, cx + blockW / 2 + SP);
-          cx -= COL;
+          cx += dir * COL;
         }
-        cx -= S * 0.6;                              // word gap
+        cx += dir * S * 0.6;                        // word gap
       }
     });
 
@@ -627,7 +638,7 @@
       : (lines.length - 1) * LINESTEP;
     const xLeft = multi
       ? (minX + maxX) / 2 - bw / 2
-      : minX - S * 0.5 - bw;
+      : ltr ? maxX + S * 0.5 : minX - S * 0.5 - bw;
     const sg = el('g', { class: 'sum-box' });
     sg.style.setProperty('--d', `${delay + 80}ms`);
     sg.appendChild(el('rect', {
@@ -646,7 +657,7 @@
   }
 
   /* one milui block: parent cell, nested spelling cluster, subtotal box */
-  function drawMiluiBlock(g, cx, yTop, letter, spelling, S, SP) {
+  function drawMiluiBlock(g, cx, yTop, letter, spelling, S, SP, blockW, ltr) {
     g.appendChild(el('rect', {
       x: cx - S / 2, y: yTop, width: S, height: S, rx: S * 0.08,
       fill: ART.letterFill, stroke: ART.letterEdge, 'stroke-width': 2,
@@ -659,19 +670,19 @@
     const chars = Array.from(spelling);
     const k = chars.length;
     const mh = S * 0.5;
-    const cw = Math.min(S * 0.6, (S + SP * 0.6) / k);
+    const cw = Math.min(S * 0.6, (blockW + SP * 0.6) / k);
     const cellGap = cw * 0.14, cellW = cw - cellGap;
     const valGap = S * 0.22;
     const startLeft = cx - (k * cw) / 2;
     chars.forEach((c, j) => {
-      const xL = startLeft + (k - 1 - j) * cw + cellGap / 2;   // RTL: first char right
+      const xL = startLeft + (ltr ? j : k - 1 - j) * cw + cellGap / 2;   // RTL: first char right
       const cxj = xL + cellW / 2;
       g.appendChild(el('rect', {
         x: xL, y: fillTop, width: cellW, height: mh, rx: cellW * 0.12,
         fill: ART.fillCell, stroke: ART.fillEdge, 'stroke-width': 1,
       }));
       g.appendChild(txt(cxj, fillTop + mh / 2, c, S * 0.3, ART.fillText, 500));
-      g.appendChild(txt(cxj, fillTop + mh + valGap, String(G.HEBREW_VALUES[c]),
+      g.appendChild(txt(cxj, fillTop + mh + valGap, String(G.spellingLetterValue(c)),
         S * 0.18, ART.fillValue, 600));
     });
     const subTop = fillTop + mh + valGap + S * 0.24;
@@ -688,8 +699,7 @@
   /* one milui-d'milui block: parent cell, then one row per filling letter —
    * that letter at the right (RTL), its own filling beside it, the row's
    * milui value at the left — and the letter's grand subtotal below */
-  function drawMiluiBlock2(g, cx, yTop, letter, spelling, S, maxK) {
-    const W = S * 2.3;
+  function drawMiluiBlock2(g, cx, yTop, letter, spelling, S, maxK, W, ltr) {
     g.appendChild(el('rect', {
       x: cx - S / 2, y: yTop, width: S, height: S, rx: S * 0.08,
       fill: ART.letterFill, stroke: ART.letterEdge, 'stroke-width': 2,
@@ -699,21 +709,25 @@
       S * (G.graphemes(label).length > 1 ? 0.32 : 0.5), ART.letterText, 600));
 
     const ROW = S * 0.64, rowH = S * 0.5;
-    const right = cx + W / 2;
+    // the row's own letter sits at the reading edge (right in Hebrew, left
+    // in Greek) and its filling runs away from it
+    const right = cx + W / 2, left = cx - W / 2;
     const rowsTop = yTop + S + S * 0.22;
     Array.from(spelling).forEach((c, j) => {
       const y = rowsTop + j * ROW;
       const cw = S * 0.5;
+      const cellX = ltr ? left : right - cw;
       g.appendChild(el('rect', {
-        x: right - cw, y, width: cw, height: rowH, rx: cw * 0.12,
+        x: cellX, y, width: cw, height: rowH, rx: cw * 0.12,
         fill: ART.fillCell, stroke: ART.fillEdge, 'stroke-width': 1,
       }));
-      g.appendChild(txt(right - cw / 2, y + rowH / 2, c, S * 0.28, ART.fillText, 500));
+      g.appendChild(txt(cellX + cw / 2, y + rowH / 2, c, S * 0.28, ART.fillText, 500));
 
       const sp2 = G.chooseSpelling(c, state.scheme);
       const tc = S * 0.36, tGap = tc * 0.12;
       Array.from(sp2).forEach((c2, j2) => {
-        const xL = right - cw - S * 0.12 - (j2 + 1) * tc + tGap / 2;
+        const xL = (ltr ? left + cw + S * 0.12 + j2 * tc
+          : right - cw - S * 0.12 - (j2 + 1) * tc) + tGap / 2;
         g.appendChild(el('rect', {
           x: xL, y: y + rowH * 0.06, width: tc - tGap, height: rowH * 0.88,
           rx: tc * 0.12,
@@ -881,10 +895,10 @@
           ` — value <b>${value}</b></div>`
         : `<div class="t-sub">value <b>${value}</b></div>`;
       if (family) html += `<div class="t-sub">chamber <b>${family}</b></div>`;
-      if (script === 'he') {
+      if (G.schemesFor(script)) {
         const sp = spelling || G.chooseSpelling(key, state.scheme);
         if (sp) {
-          const parts = Array.from(sp).map((c) => `${c}‏(${G.HEBREW_VALUES[c]})`).join(' + ');
+          const parts = Array.from(sp).map((c) => `${c}‏(${G.spellingLetterValue(c)})`).join(' + ');
           html += `<div class="t-sub">milui <span class="t-milui">${sp}</span> = ` +
             `${parts} = <b>${G.spellingValue(sp)}</b></div>`;
           if (state.view === 'milui' && state.miluiDepth === 2) {
@@ -972,7 +986,8 @@
 
   /* state.scheme is the scheme the figure draws; state.schemeSet holds the
    * other schemes picked alongside it (never state.scheme itself). */
-  const selectedSchemes = () => Object.keys(G.SCHEMES)
+  const schemes = () => G.schemesFor(state.miluiScript);
+  const selectedSchemes = () => Object.keys(schemes())
     .filter((k) => k === state.scheme || state.schemeSet.has(k));
 
   function pickScheme(key, add) {
@@ -1012,7 +1027,7 @@
       render();
     });
     box.appendChild(multi);
-    for (const [key, spec] of Object.entries(G.SCHEMES)) {
+    for (const [key, spec] of Object.entries(schemes())) {
       const b = document.createElement('button');
       const t = state.miluiDepth === 2
         ? G.miluiDmiluiTotal(state.text, key)
@@ -1029,6 +1044,7 @@
       });
       box.appendChild(b);
     }
+    if (state.miluiScript !== 'he') return;        // the custom table is Hebrew
     const edit = document.createElement('button');
     edit.className = 'scheme-pill edit-pill';
     edit.title = 'Edit the Custom milui spellings';
@@ -1570,13 +1586,21 @@
     // will fire, so drop any lingering tooltip explicitly
     tooltip.classList.remove('show');
     const analysis = analyse(state.text);
-    const isHe = analysis.script === 'he';
+    const hasNames = !!G.schemesFor(analysis.script);
     const compare = state.view === 'compare';
 
-    // milui tab availability
+    // milui tab availability: Hebrew and Greek letters have names to spell.
+    // The scheme pills follow the phrase's script; a scheme the new script
+    // lacks falls back to its standard names.
     const miluiTab = $('milui-tab');
-    miluiTab.disabled = !isHe;
-    if (!isHe && state.view === 'milui') state.view = 'values';
+    miluiTab.disabled = !hasNames;
+    if (!hasNames && state.view === 'milui') state.view = 'values';
+    if (hasNames && analysis.script !== state.miluiScript) {
+      state.miluiScript = analysis.script;
+      state.schemeSet.clear();
+      $('config-card').hidden = true;
+    }
+    if (!(state.scheme in schemes())) state.scheme = 'standard';
     document.querySelectorAll('#view-seg button').forEach((b) =>
       b.classList.toggle('active', b.dataset.view === state.view));
     $('cipher-group').style.display = state.view === 'milui' || compare ? 'none' : '';
@@ -1638,11 +1662,13 @@
     } else if (analysis.letters && state.view === 'milui') {
       const mil = renderMilui(analysis);
       art = mil.svg;
-      title = (state.miluiDepth === 2 ? "מילוי דמילוי · Milui d'Milui" : 'מילוי · Milui') +
-        ` — ${G.SCHEMES[state.scheme].name} ${G.SCHEMES[state.scheme].heb}`;
+      title = (state.miluiScript === 'el'
+        ? (state.miluiDepth === 2 ? "Greek Letter Names² · Milui d'Milui" : 'Greek Letter Names · Milui')
+        : state.miluiDepth === 2 ? "מילוי דמילוי · Milui d'Milui" : 'מילוי · Milui') +
+        ` — ${schemes()[state.scheme].name} ${schemes()[state.scheme].heb}`;
       // one insight entry per scheme pill, in pill order, the selected
       // scheme's block carrying the total drawn on the stage
-      facts = Object.entries(G.SCHEMES).map(([key, spec]) => ({
+      facts = Object.entries(schemes()).map(([key, spec]) => ({
         label: `${state.miluiDepth === 2 ? 'Milui²' : 'Milui'} · ${spec.name} ${spec.heb}`,
         value: key === state.scheme ? mil.total
           : state.miluiDepth === 2 ? G.miluiDmiluiTotal(state.text, key)
@@ -1829,12 +1855,12 @@
       `Phrase: ${state.text.trim()}`];
 
     if (state.view === 'milui') {
-      const scheme = G.SCHEMES[state.scheme];
+      const scheme = schemes()[state.scheme];
       const deep = state.miluiDepth === 2;
       lines.push(`View: ${deep ? "Milui d'Milui" : 'Milui'}` +
         ` ${scheme.name} ${scheme.heb}`, rule);
       let total = 0;
-      for (const word of analysis.words.filter((w) => w.script === 'he')) {
+      for (const word of analysis.words.filter((w) => w.script === state.miluiScript)) {
         const rows = [];
         let sub = 0;
         for (const letter of word.kept) {
@@ -1847,11 +1873,11 @@
             rows.push(`  ${key} → ${sp} — milui² ${v}`);
             for (const c of sp) {
               const sp2 = G.chooseSpelling(c, state.scheme);
-              const parts = Array.from(sp2).map((x) => `${x}(${G.HEBREW_VALUES[x]})`).join(' + ');
+              const parts = Array.from(sp2).map((x) => `${x}(${G.spellingLetterValue(x)})`).join(' + ');
               rows.push(`    ${c} → ${sp2} = ${parts} = ${G.spellingValue(sp2)}`);
             }
           } else {
-            const parts = Array.from(sp).map((c) => `${c}(${G.HEBREW_VALUES[c]})`).join(' + ');
+            const parts = Array.from(sp).map((c) => `${c}(${G.spellingLetterValue(c)})`).join(' + ');
             const v = G.spellingValue(sp);
             sub += v;
             rows.push(`  ${key} → ${sp} = ${parts} = ${v}`);
@@ -1865,7 +1891,7 @@
         `Digital root: ${G.digitalRoot(total)}`);
       // every scheme's total, matching the scheme pills and the insights card
       lines.push('', `All ${deep ? "milui d'milui" : 'milui'} schemes:`,
-        ...Object.entries(G.SCHEMES).map(([key, sp]) => `  ${sp.name} ${sp.heb}: ` +
+        ...Object.entries(schemes()).map(([key, sp]) => `  ${sp.name} ${sp.heb}: ` +
           (deep ? G.miluiDmiluiTotal(state.text, key) : G.miluiTotal(state.text, key))));
     } else {
       const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
@@ -1934,8 +1960,8 @@
     }
     lines.push(`Letters: ${analysis.letters} · Words: ${analysis.words.length}`);
     // milui spellings are summed with the standard table, so its key applies
-    const keyScript = state.view === 'milui' ? 'he' : analysis.script;
-    const keySpec = state.view === 'milui' ? G.CIPHERS.he.hechrachi
+    const keyScript = state.view === 'milui' ? state.miluiScript : analysis.script;
+    const keySpec = state.view === 'milui' ? G.CIPHERS[keyScript][G.DEFAULT_CIPHER[keyScript]]
       : G.CIPHERS[keyScript][state.cipher[keyScript] || G.DEFAULT_CIPHER[keyScript]];
     lines.push(rule, ...cipherKeyLines(keyScript, keySpec));
     lines.push(...commentLines(rule));
@@ -1963,11 +1989,11 @@
   const countRow = (letters) => `Letters: ${letters}`;
   /* the milui line of one scheme */
   function miluiLine(analysis, schemeKey) {
-    const scheme = G.SCHEMES[schemeKey];
+    const scheme = schemes()[schemeKey];
     const deep = state.miluiDepth === 2;
     let total = 0;
     const words = [], words2 = [];
-    for (const word of analysis.words.filter((w) => w.script === 'he')) {
+    for (const word of analysis.words.filter((w) => w.script === state.miluiScript)) {
       const spelt = [], spelt2 = [];
       for (const letter of word.kept) {
         const key = G.stripMarks(letter);

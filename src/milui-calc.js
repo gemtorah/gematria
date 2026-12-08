@@ -19,11 +19,9 @@
 })(globalThis, function (core, hebrew, options, schemes) {
   'use strict';
   const { assert, graphemes, stripMarks } = core;
-  const { baseLetter, spellingValue } = hebrew;
-  const { MILUI_OPTIONS } = options;
-  const { SCHEMES, chooseSpelling } = schemes;
+  const { SCHEMES, chooseSpelling, spellingOptions, spellingValue } = schemes;
 
-  /* Milui total of a phrase under one scheme (Hebrew letters only). */
+  /* Milui total of a phrase under one scheme (Hebrew or Greek letters). */
   function miluiTotal(text, scheme) {
     let total = 0;
     for (const g of graphemes(text)) {
@@ -37,7 +35,7 @@
    * Each letter of a letter's own spelling is itself spelled out under the
    * same scheme, and those spelling values are summed. */
 
-  /* Milui-d'milui value of one letter; null for non-Hebrew input. */
+  /* Milui-d'milui value of one letter; null for a character with no letter name. */
   function miluiDmiluiValue(letter, scheme) {
     const sp = chooseSpelling(letter, scheme);
     if (!sp) return null;
@@ -46,7 +44,7 @@
     return total;
   }
 
-  /* Milui-d'milui total of a phrase under one scheme (Hebrew letters only). */
+  /* Milui-d'milui total of a phrase under one scheme (Hebrew or Greek letters). */
   function miluiDmiluiTotal(text, scheme) {
     let total = 0;
     for (const g of graphemes(text)) {
@@ -63,8 +61,8 @@
     const valueSets = [];
     const perLetter = [];
     for (const g of graphemes(text)) {
-      const base = baseLetter(stripMarks(g));
-      const opts = MILUI_OPTIONS[base];
+      const base = hebrew.baseLetter(stripMarks(g));
+      const opts = spellingOptions(base);
       if (!opts) continue;
       const spellings = Object.values(opts);
       const vals = [...new Set(spellings.map(spellingValue))].sort((a, b) => a - b);
@@ -108,6 +106,9 @@
     // = 111+74+81) plus the defining identity — the filling of the filling
     // equals the plain milui of the concatenated first filling
     assert(miluiDmiluiValue('א', 'mah') === 266, 'aleph milui² Alafin != 266');
+    // the Greek filling of the filling: δ → δελτα → δελτα ει λαβδα ταυ αλφα
+    assert(miluiDmiluiValue('δ', 'classical') === 340 + 15 + 38 + 701 + 532,
+      'delta milui² classical != 1626');
     for (const skey of Object.keys(SCHEMES)) {
       const filled = graphemes(NAME).map((g) => chooseSpelling(g, skey)).join('');
       assert(miluiDmiluiTotal(NAME, skey) === miluiTotal(filled, skey),

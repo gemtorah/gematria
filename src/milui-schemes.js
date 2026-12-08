@@ -21,12 +21,13 @@
     module.exports = factory(
       require('./core.js'),
       require('./alphabet-hebrew.js'),
-      require('./milui-options.js'));
+      require('./milui-options.js'),
+      require('./milui-greek.js'));
   } else {
     const M = root.GematriaModules = root.GematriaModules || {};
-    M.miluiSchemes = factory(M.core, M.hebrew, M.miluiOptions);
+    M.miluiSchemes = factory(M.core, M.hebrew, M.miluiOptions, M.miluiGreek);
   }
-})(globalThis, function (core, hebrew, options) {
+})(globalThis, function (core, hebrew, options, miluiGreek) {
   'use strict';
   const { assert, stripMarks } = core;
   const { HEBREW_ORDER, baseLetter } = hebrew;
@@ -86,7 +87,12 @@
 
   /* ---- the one place a scheme is applied to a letter ----------------------- */
 
+  // Greek letters take their names from milui-greek.js; a scheme key of the
+  // other script falls back to that script's standard names, so a phrase is
+  // always spelled.
   function chooseSpelling(letter, scheme) {
+    const greekName = miluiGreek.chooseGreekSpelling(letter, scheme);
+    if (greekName) return greekName;
     const base = baseLetter(stripMarks(letter));
     if (scheme === 'custom') return CUSTOM_MILUI[base] || null;
     const opts = MILUI_OPTIONS[base];
@@ -96,8 +102,30 @@
     return opts[key] || opts.default;
   }
 
+  /* ---- script-aware helpers ------------------------------------------------ */
+
+  /* the scheme registry of a script; null where letters have no names */
+  const schemesFor = (script) =>
+    (script === 'he' ? SCHEMES : script === 'el' ? miluiGreek.GREEK_SCHEMES : null);
+
+  /* every spelling the inventory holds for one letter, Hebrew or Greek */
+  const spellingOptions = (letter) =>
+    miluiGreek.GREEK_MILUI_OPTIONS[miluiGreek.greekBase(letter)] ||
+    MILUI_OPTIONS[baseLetter(stripMarks(letter))] || null;
+
+  /* value of one letter of a spelling / of a whole spelling, either script */
+  const VALUE_OF = hebrew.HEBREW_VALUES;
+  const spellingLetterValue = (c) =>
+    (c in VALUE_OF ? VALUE_OF[c] : miluiGreek.greekSpellingValue(c));
+  const spellingValue = (spelling) =>
+    Array.from(spelling).reduce((a, c) => a + spellingLetterValue(c), 0);
+
   /* ---- load-time validation (fail loudly) --------------------------------- */
   (function validate() {
+    assert(spellingValue('יוד') === 20 && spellingValue('δελτα') === 340,
+      'spelling value broken');
+    assert(chooseSpelling('δ', 'av') === 'δελτα' && chooseSpelling('ה', 'classical') === 'הא',
+      'cross-script scheme fallback broken');
     // every declared variant exists in the inventory
     for (const [skey, spec] of Object.entries(SCHEMES)) {
       for (const [letter, variant] of Object.entries(spec.spellings || {})) {
@@ -121,5 +149,6 @@
   return {
     SCHEMES, DEFAULT_CUSTOM_MILUI,
     setCustomMilui, getCustomMilui, chooseSpelling,
+    schemesFor, spellingOptions, spellingLetterValue, spellingValue,
   };
 });

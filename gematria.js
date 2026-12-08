@@ -9,6 +9,7 @@
  *   src/ciphers.js           named cipher registry + script detection
  *   src/insights.js          number insights (factors, primes, named forms)
  *   src/milui-options.js     inventory of letter-name spellings
+ *   src/milui-greek.js       Greek letter names and their schemes
  *   src/milui-schemes.js     one self-contained declaration per milui scheme
  *   src/milui-calc.js        milui, milui d'milui and spectrum calculations
  *
@@ -27,12 +28,13 @@
       require('./src/ciphers.js'),
       require('./src/insights.js'),
       require('./src/milui-options.js'),
+      require('./src/milui-greek.js'),
       require('./src/milui-schemes.js'),
       require('./src/milui-calc.js'));
   } else {
     const M = root.GematriaModules || {};
     const order = ['core', 'hebrew', 'greek', 'english', 'ciphers',
-      'insights', 'miluiOptions', 'miluiSchemes', 'miluiCalc'];
+      'insights', 'miluiOptions', 'miluiGreek', 'miluiSchemes', 'miluiCalc'];
     for (const name of order) {
       if (!M[name]) {
         throw new Error('gematria.js: module "' + name +
@@ -40,13 +42,13 @@
       }
     }
     root.Gematria = factory(M.core, M.hebrew, M.greek, M.english,
-      M.ciphers, M.insights, M.miluiOptions, M.miluiSchemes, M.miluiCalc);
+      M.ciphers, M.insights, M.miluiOptions, M.miluiGreek, M.miluiSchemes, M.miluiCalc);
   }
 })(globalThis, function (core, hebrew, greek, english, ciphers, insights,
-                         miluiOptions, miluiSchemes, miluiCalc) {
+                         miluiOptions, miluiGreek, miluiSchemes, miluiCalc) {
   'use strict';
   const Gematria = Object.assign({}, core, hebrew, greek, english,
-    ciphers, insights, miluiOptions, miluiSchemes, miluiCalc);
+    ciphers, insights, miluiOptions, miluiGreek, miluiSchemes, miluiCalc);
   delete Gematria.assert;                 // internal self-check helper
   return Gematria;
 });
