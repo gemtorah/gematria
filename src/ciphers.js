@@ -179,6 +179,9 @@
     el: {
       isopsephy: { label: 'Greek Isopsephy',  short: 'isopsephy', line: 'Gr. Isop.', map: greek.GREEK_VALUES },
       ordinal:   { label: 'Greek Ordinal',    short: 'ordinal', line: 'Gr. Ord.',   map: greek.GREEK_ORDINALS },
+      // the Greek מספר קטן: every isopsephy value without its zeros
+      // (ι = 1, κ = 2, ρ = 1 …), Ιησους = 1+8+2+7+4+2 = 24
+      small:     { label: 'Greek Small (קטן)', short: 'reduced', line: 'Gr. Small',  map: greek.GREEK_SMALL },
       building:  { label: 'Greek Building Gematria', short: 'building', line: 'Gr. Building', map: greek.GREEK_VALUES,
                    transform: core.cumulative, building: true, groups: runningPrefixes },
       // the Hebrew תוספת ומגרעת ladder read with isopsephy values; named for
@@ -352,6 +355,8 @@
     assert(phraseSum('Ιησους', CIPHERS.el.isopsephy.map) === 888 &&
       CIPHERS.el.ladder.transform(core.getValues('Ιησους', CIPHERS.el.ladder.map).values)
         .reduce((a, b) => a + b, 0) === 6216, 'greek ladder: Ιησους != 6216');
+    assert(phraseSum('Ιησους', CIPHERS.el.small.map) === 24 &&
+      phraseSum('λόγος', CIPHERS.el.small.map) === 22, 'greek small: Ιησους != 24 or λόγος != 22');
     // English ladder witness: Jesus is 74 in ordinal and 444 in Sumerian, so
     // its five-letter ladders are 6 × 74 = 444 (the Sumerian value) and
     // 6 × 444 = 2664; the steps read J Je Jes Jesu Jesus · Jesus esus sus us s
