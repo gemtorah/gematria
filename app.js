@@ -1615,7 +1615,7 @@
       state.schemeSet.clear();
       $('config-card').hidden = true;
     }
-    if (!(state.scheme in schemes())) state.scheme = 'standard';
+    if (!(state.scheme in schemes())) state.scheme = G.defaultScheme(state.miluiScript);
     // the tab and depth buttons take the name the phrase's script gives the view
     const tm = terms(hasNames ? analysis.script : 'he');
     miluiTab.textContent = tm.tab;

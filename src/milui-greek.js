@@ -10,8 +10,14 @@
  *
  * As on the Hebrew side the inventory only says which names EXIST and each
  * scheme names the variant for exactly the letters it varies:
- *   Standard   the received names — ἒ ψιλόν, ὂ μικρόν, ὖ ψιλόν, ὦ μέγα
+ *   Byzantine  the spelling of the school text edited by Fabio Acerbi, "How
+ *              to spell the Greek alphabet letters" (Estudios bizantinos),
+ *              Text 2, which writes the 24 names four to a line with each
+ *              line's number: ἄλφα βῆτα γάμμα δέλτα ͵ασξη · εἶ ζῆτα ἦτα θῆτα
+ *              ϡνη · ἰῶτα κάπα λάμδα μῦ ͵αψκθ · νῦ ξῖ οὖ πῖ ͵απ · ῥῶ σίγμα
+ *              ταῦ υ ͵βσνε · φῖ χῖ ψῖ ὦ ͵βχλ
  *   Classical  the older names — εἶ, οὖ, ὖ, ὦ, ξεῖ πεῖ φεῖ χεῖ ψεῖ, λάβδα
+ *   Modern     the received names — ἒ ψιλόν, ὂ μικρόν, ὖ ψιλόν, ὦ μέγα
  * Names are stored without accents or breathings, in lowercase.
  * ========================================================================== */
 (function (root, factory) {
@@ -26,42 +32,51 @@
   const { assert, stripMarks } = core;
   const { GREEK_ORDER, GREEK_VALUES } = greek;
 
+  // variant keys: `short` the bare vowel name (ει ου υ ω), `ei` the
+  // ει-spelled name, `single` an undoubled consonant, `lamda` / `labda` the
+  // two other lambdas, `archaic` a name written with the letter itself
   const GREEK_MILUI_OPTIONS = {
     'α': { default: 'αλφα' },
     'β': { default: 'βητα' },
     'γ': { default: 'γαμμα' },
     'δ': { default: 'δελτα' },
-    'ε': { default: 'εψιλον', classical: 'ει' },
-    'ϝ': { default: 'διγαμμα', classical: 'ϝαυ' },
+    'ε': { default: 'εψιλον', short: 'ει' },
+    'ϝ': { default: 'διγαμμα', archaic: 'ϝαυ' },
     'ζ': { default: 'ζητα' },
     'η': { default: 'ητα' },
     'θ': { default: 'θητα' },
     'ι': { default: 'ιωτα' },
-    'κ': { default: 'καππα' },
-    'λ': { default: 'λαμβδα', classical: 'λαβδα', modern: 'λαμδα' },
+    'κ': { default: 'καππα', single: 'καπα' },
+    'λ': { default: 'λαμβδα', lamda: 'λαμδα', labda: 'λαβδα' },
     'μ': { default: 'μυ' },
     'ν': { default: 'νυ' },
-    'ξ': { default: 'ξι', classical: 'ξει' },
-    'ο': { default: 'ομικρον', classical: 'ου' },
-    'π': { default: 'πι', classical: 'πει' },
-    'ϙ': { default: 'κοππα', classical: 'ϙοππα' },
+    'ξ': { default: 'ξι', ei: 'ξει' },
+    'ο': { default: 'ομικρον', short: 'ου' },
+    'π': { default: 'πι', ei: 'πει' },
+    'ϙ': { default: 'κοππα', archaic: 'ϙοππα' },
     'ρ': { default: 'ρω' },
     'σ': { default: 'σιγμα' },
     'τ': { default: 'ταυ' },
-    'υ': { default: 'υψιλον', classical: 'υ' },
-    'φ': { default: 'φι', classical: 'φει' },
-    'χ': { default: 'χι', classical: 'χει' },
-    'ψ': { default: 'ψι', classical: 'ψει' },
-    'ω': { default: 'ωμεγα', classical: 'ω' },
+    'υ': { default: 'υψιλον', short: 'υ' },
+    'φ': { default: 'φι', ei: 'φει' },
+    'χ': { default: 'χι', ei: 'χει' },
+    'ψ': { default: 'ψι', ei: 'ψει' },
+    'ω': { default: 'ωμεγα', short: 'ω' },
     'ϡ': { default: 'σαμπι' },
   };
 
   // `heb` is the scheme's tag in its own script, the slot the Hebrew schemes
-  // fill with ע״ב / ס״ג
+  // fill with ע״ב / ס״ג. The first scheme is the default.
+  const SHORT_VOWELS = { 'ε': 'short', 'ο': 'short', 'υ': 'short', 'ω': 'short' };
   const GREEK_SCHEMES = {
-    standard:  { name: 'Standard', heb: 'ἒ ψιλόν', value: null, variant: 'default' },
-    classical: { name: 'Classical', heb: 'εἶ · οὖ', value: null, variant: 'classical' },
+    byzantine: { name: 'Byzantine', heb: 'εἶ · οὖ · κάπα · λάμδα', value: null,
+                 spellings: { ...SHORT_VOWELS, 'κ': 'single', 'λ': 'lamda' } },
+    classical: { name: 'Classical', heb: 'ξεῖ · πεῖ · λάβδα', value: null,
+                 spellings: { ...SHORT_VOWELS, 'ξ': 'ei', 'π': 'ei', 'φ': 'ei', 'χ': 'ei',
+                              'ψ': 'ei', 'λ': 'labda', 'ϝ': 'archaic', 'ϙ': 'archaic' } },
+    modern:    { name: 'Modern', heb: 'ἒ ψιλόν · ὦ μέγα', value: null, spellings: {} },
   };
+  const GREEK_DEFAULT_SCHEME = 'byzantine';
 
   /* the letter a grapheme stands for: marks off, lowercase, ς → σ, ϛ → ϝ */
   const GREEK_FOLD = { 'ς': 'σ', 'ϛ': 'ϝ' };
@@ -72,10 +87,11 @@
 
   /* The name of one Greek letter under a scheme; null for anything else. */
   function chooseGreekSpelling(letter, scheme) {
-    const opts = GREEK_MILUI_OPTIONS[greekBase(letter)];
+    const base = greekBase(letter);
+    const opts = GREEK_MILUI_OPTIONS[base];
     if (!opts) return null;
-    const spec = GREEK_SCHEMES[scheme] || GREEK_SCHEMES.standard;
-    return opts[spec.variant] || opts.default;
+    const spec = GREEK_SCHEMES[scheme] || GREEK_SCHEMES[GREEK_DEFAULT_SCHEME];
+    return opts[spec.spellings[base] || 'default'];
   }
 
   const greekSpellingValue = (spelling) =>
@@ -93,22 +109,46 @@
           'greek milui: ' + letter + ' name ' + name + ' has a letter without a name');
       }
     }
+    for (const [skey, spec] of Object.entries(GREEK_SCHEMES)) {
+      for (const [letter, variant] of Object.entries(spec.spellings)) {
+        assert(GREEK_MILUI_OPTIONS[letter] && variant in GREEK_MILUI_OPTIONS[letter],
+          'greek scheme ' + skey + ': spelling ' + letter + '->' + variant + ' missing');
+      }
+    }
     const total = (word, scheme) => Array.from(stripMarks(word)).reduce((a, g) =>
-      a + greekSpellingValue(chooseGreekSpelling(g, scheme)), 0);
+      (g === ' ' ? a : a + greekSpellingValue(chooseGreekSpelling(g, scheme))), 0);
+    // Acerbi's Text 2, line by line: the names as written and their numbers
+    const TEXT_2 = [
+      ['αβγδ', 'αλφα βητα γαμμα δελτα', 1268],
+      ['εζηθ', 'ει ζητα ητα θητα', 958],
+      ['ικλμ', 'ιωτα καπα λαμδα μυ', 1729],
+      ['νξοπ', 'νυ ξι ου πι', 1080],
+      ['ρστυ', 'ρω σιγμα ταυ υ', 2255],
+      ['φχψω', 'φι χι ψι ω', 2630],
+    ];
+    for (const [letters, names, number] of TEXT_2) {
+      assert(Array.from(letters).map((l) => chooseGreekSpelling(l, 'byzantine')).join(' ') === names,
+        'byzantine names of ' + letters + ' != ' + names);
+      assert(total(letters, 'byzantine') === number,
+        'byzantine: ' + names + ' != ' + number);
+    }
     // Marcus' Delta: five letters, 4+5+30+300+1
-    assert(chooseGreekSpelling('Δ', 'standard') === 'δελτα' &&
+    assert(chooseGreekSpelling('Δ', 'modern') === 'δελτα' &&
       greekSpellingValue('δελτα') === 340, 'greek milui: δελτα != 340');
     assert(greekSpellingValue('ιωτα') === 1111, 'greek milui: ιωτα != 1111');
-    assert(chooseGreekSpelling('ς', 'standard') === 'σιγμα', 'final sigma has no name');
-    // Ἀλέξανδρος: αλφα λαμβδα εψιλον ξι αλφα νυ δελτα ρω ομικρον σιγμα
-    assert(total('Ἀλέξανδρος', 'standard') === 4381, 'greek milui: Ἀλέξανδρος != 4381');
-    assert(chooseGreekSpelling('ε', 'classical') === 'ει' &&
-      chooseGreekSpelling('ο', 'classical') === 'ου' &&
+    assert(chooseGreekSpelling('ς', 'byzantine') === 'σιγμα', 'final sigma has no name');
+    // Ἀλέξανδρος: αλφα λαμδα ει ξι αλφα νυ δελτα ρω ου σιγμα, and in the
+    // modern names αλφα λαμβδα εψιλον ξι αλφα νυ δελτα ρω ομικρον σιγμα
+    assert(total('Ἀλέξανδρος', 'byzantine') === 3639, 'greek milui: Ἀλέξανδρος != 3639');
+    assert(total('Ἀλέξανδρος', 'modern') === 4381, 'greek milui: Ἀλέξανδρος modern != 4381');
+    assert(chooseGreekSpelling('ξ', 'classical') === 'ξει' &&
+      chooseGreekSpelling('λ', 'classical') === 'λαβδα' &&
       chooseGreekSpelling('α', 'classical') === 'αλφα', 'classical names broken');
+    assert(chooseGreekSpelling('ο', 'no-such-scheme') === 'ου', 'default scheme is not byzantine');
   })();
 
   return {
-    GREEK_MILUI_OPTIONS, GREEK_SCHEMES, greekBase,
+    GREEK_MILUI_OPTIONS, GREEK_SCHEMES, GREEK_DEFAULT_SCHEME, greekBase,
     chooseGreekSpelling, greekSpellingValue,
   };
 });

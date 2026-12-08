@@ -109,6 +109,8 @@
     // the Greek filling of the filling: δ → δελτα → δελτα ει λαβδα ταυ αλφα
     assert(miluiDmiluiValue('δ', 'classical') === 340 + 15 + 38 + 701 + 532,
       'delta milui² classical != 1626');
+    assert(miluiDmiluiValue('δ', 'byzantine') === 340 + 15 + 76 + 701 + 532,
+      'delta milui² byzantine != 1664');
     for (const skey of Object.keys(SCHEMES)) {
       const filled = graphemes(NAME).map((g) => chooseSpelling(g, skey)).join('');
       assert(miluiDmiluiTotal(NAME, skey) === miluiTotal(filled, skey),

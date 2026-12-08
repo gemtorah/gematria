@@ -56,6 +56,11 @@
     assert(GREEK_VALUES['ω'] === 800 && GREEK_VALUES['Ω'] === 800, 'omega != 800');
     assert(GREEK_VALUES['ϡ'] === 900, 'sampi != 900');
     assert(GREEK_VALUES['ς'] === 200, 'final sigma != 200');
+    // the 24 letters split into three isopsephic parts of 1333, 3999 in all
+    // (Acerbi, "How to spell the Greek alphabet letters", Text 1)
+    const part = (letters) => Array.from(letters).reduce((a, L) => a + GREEK_VALUES[L], 0);
+    assert(part('ΑΒΓΖΚΣΤΩ') === 1333 && part('ΕΗΙΜΟΡΥΨ') === 1333 &&
+      part('ΔΘΛΝΞΠΦΧ') === 1333, 'the three isopsephic parts != 1333');
     assert(GREEK_SMALL['θ'] === 9 && GREEK_SMALL['ι'] === 1 && GREEK_SMALL['ρ'] === 1 &&
       GREEK_SMALL['ς'] === 2 && GREEK_SMALL['Ω'] === 8 && GREEK_SMALL['ϡ'] === 9,
       'small θ/ι/ρ/ς/Ω/ϡ != 9/1/1/2/8/9');

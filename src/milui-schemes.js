@@ -108,6 +108,10 @@
   const schemesFor = (script) =>
     (script === 'he' ? SCHEMES : script === 'el' ? miluiGreek.GREEK_SCHEMES : null);
 
+  /* the scheme a script's view opens with */
+  const defaultScheme = (script) =>
+    (script === 'el' ? miluiGreek.GREEK_DEFAULT_SCHEME : 'standard');
+
   /* every spelling the inventory holds for one letter, Hebrew or Greek */
   const spellingOptions = (letter) =>
     miluiGreek.GREEK_MILUI_OPTIONS[miluiGreek.greekBase(letter)] ||
@@ -149,6 +153,6 @@
   return {
     SCHEMES, DEFAULT_CUSTOM_MILUI,
     setCustomMilui, getCustomMilui, chooseSpelling,
-    schemesFor, spellingOptions, spellingLetterValue, spellingValue,
+    schemesFor, defaultScheme, spellingOptions, spellingLetterValue, spellingValue,
   };
 });
