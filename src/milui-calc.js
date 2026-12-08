@@ -107,6 +107,9 @@
     // equals the plain milui of the concatenated first filling
     assert(miluiDmiluiValue('א', 'mah') === 266, 'aleph milui² Alafin != 266');
     // the Greek filling of the filling: δ → δελτα → δελτα ει λαμδα ταυ αλφα
+    // Acerbi's own example of the second spelling: ἄλφα → ἀλφαλαμδαφιάλφα
+    assert(miluiDmiluiValue('α', 'byzantine') === 532 + 76 + 510 + 532,
+      'alpha milui² byzantine != 1650');
     assert(miluiDmiluiValue('δ', 'byzantine') === 340 + 15 + 76 + 701 + 532,
       'delta milui² byzantine != 1664');
     for (const skey of Object.keys(SCHEMES)) {

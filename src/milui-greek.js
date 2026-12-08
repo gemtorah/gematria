@@ -9,12 +9,18 @@
  * with further letters in turn — the filling, and the filling of the filling.
  *
  * Only attested names are kept. The one scheme, Byzantine, is the spelling
- * of the school text edited by Fabio Acerbi, "How to spell the Greek
- * alphabet letters" (Estudios bizantinos), Text 2, which writes the 24
- * names four to a line with each line's number:
+ * of the text edited by Fabio Acerbi, "How to spell the Greek alphabet
+ * letters", Estudios bizantinos 7 (2019) 119-130, Text 2: the 24 names
+ * written four to a line with each line's number, so spelled that together
+ * they make exactly one myriad —
  *   ἄλφα βῆτα γάμμα δέλτα ͵ασξη (1268) · εἶ ζῆτα ἦτα θῆτα ϡνη (958)
- *   ἰῶτα κάπα λάμδα μῦ ͵αψκθ (1729)    · νῦ ξῖ οὖ πῖ ͵απ (1080)
- *   ῥῶ σίγμα ταῦ υ ͵βσνε (2255)        · φῖ χῖ ψῖ ὦ ͵βχλ (2630)
+ *   ἰῶτα κάππα λάμδα μῦ ͵αωθ (1809)    · νῦ ξῖ οὖ πῖ ͵απ (1080)
+ *   ῥῶ σίγμα ταῦ ὗ ͵βσνε (2255)        · φῖ χῖ ψῖ ὦ ͵βχλ (2630)
+ *   ὁμοῦ α′ (10,000)
+ * The third line follows Par. gr. 1630 (f. 101v). The older Par. suppl. gr.
+ * 920 writes κάπα and 1729 there, which leaves the total at 9920; Acerbi
+ * takes that for a slip the later copy mends. Lambda is λάμδα in both
+ * manuscripts — λάμβδα would overshoot the myriad by two.
  * The text names the 24 letters only, so the numeral signs ϝ ϙ ϡ have no
  * name here and are passed over. Names are stored without accents or
  * breathings, in lowercase.
@@ -36,7 +42,7 @@
     'γ': { default: 'γαμμα' }, 'δ': { default: 'δελτα' },
     'ε': { default: 'ει' }, 'ζ': { default: 'ζητα' },
     'η': { default: 'ητα' }, 'θ': { default: 'θητα' },
-    'ι': { default: 'ιωτα' }, 'κ': { default: 'καπα' },
+    'ι': { default: 'ιωτα' }, 'κ': { default: 'καππα' },
     'λ': { default: 'λαμδα' }, 'μ': { default: 'μυ' },
     'ν': { default: 'νυ' }, 'ξ': { default: 'ξι' },
     'ο': { default: 'ου' }, 'π': { default: 'πι' },
@@ -50,7 +56,7 @@
   // fill with ע״ב / ס״ג. A further attested spelling would be a new variant
   // key in the inventory and a scheme naming it in `spellings`.
   const GREEK_SCHEMES = {
-    byzantine: { name: 'Byzantine', heb: 'εἶ · οὖ · κάπα · λάμδα', value: null, spellings: {} },
+    byzantine: { name: 'Byzantine', heb: 'εἶ · οὖ · κάππα · λάμδα', value: null, spellings: {} },
   };
   const GREEK_DEFAULT_SCHEME = 'byzantine';
 
@@ -96,7 +102,7 @@
     const TEXT_2 = [
       ['αβγδ', 'αλφα βητα γαμμα δελτα', 1268],
       ['εζηθ', 'ει ζητα ητα θητα', 958],
-      ['ικλμ', 'ιωτα καπα λαμδα μυ', 1729],
+      ['ικλμ', 'ιωτα καππα λαμδα μυ', 1809],
       ['νξοπ', 'νυ ξι ου πι', 1080],
       ['ρστυ', 'ρω σιγμα ταυ υ', 2255],
       ['φχψω', 'φι χι ψι ω', 2630],
@@ -107,6 +113,12 @@
       assert(total(letters, 'byzantine') === number,
         'byzantine: ' + names + ' != ' + number);
     }
+    // ὁμοῦ α′: the 24 names together are one myriad
+    assert(TEXT_2.reduce((a, line) => a + line[2], 0) === 10000 &&
+      total(Object.keys(GREEK_MILUI_OPTIONS).join(''), 'byzantine') === 10000,
+      'byzantine: the 24 names != 10000');
+    // the period of 532 years is "the number of ἄλφα" (Par. suppl. gr. 920, f. 3r)
+    assert(greekSpellingValue('αλφα') === 532, 'αλφα != 532');
     // Marcus' Delta: five letters, 4+5+30+300+1
     assert(chooseGreekSpelling('Δ', 'byzantine') === 'δελτα' &&
       greekSpellingValue('δελτα') === 340, 'greek milui: δελτα != 340');
