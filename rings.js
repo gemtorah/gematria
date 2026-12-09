@@ -1,6 +1,6 @@
 /* ==========================================================================
- * rings.js — the Rings page: the milui of every Hebrew word drawn as
- * concentric rings. The word's letters fill the inner ring; each letter
+ * rings.js — the Rings page: the milui of every Hebrew word — or the
+ * ὀνόματα, the letter names, of every Greek one — drawn as concentric rings. The word's letters fill the inner ring; each letter
  * opens outward into the letters of its name under the chosen scheme
  * (י → יוד), and with milui d'milui each of those opens once more. A
  * letter's arc spans the arcs of its filling, so the nesting reads along
@@ -36,11 +36,32 @@
     sans: "'Inter',system-ui,-apple-system,'Segoe UI',sans-serif",
   };
 
+  // scheme and letter table are remembered per script, so going from a
+  // Hebrew phrase to a Greek one and back keeps each one's choice
   const state = {
     text: $('phrase').value,
     depth: 1,                 // 1 = milui, 2 = milui d'milui
-    scheme: 'standard',
-    values: G.DEFAULT_CIPHER.he,
+    schemeOf: { he: G.defaultScheme('he'), el: G.defaultScheme('el') },
+    valuesOf: { he: G.DEFAULT_CIPHER.he, el: G.DEFAULT_CIPHER.el },
+    get scheme() { return this.schemeOf[script()]; },
+    set scheme(key) { this.schemeOf[script()] = key; },
+    get values() { return this.valuesOf[script()]; },
+    set values(key) { this.valuesOf[script()] = key; },
+  };
+  // the script whose letter names the page spells: the phrase's own when its
+  // letters have names (Hebrew, Greek), Hebrew otherwise
+  function script() {
+    const s = G.detectScript(state.text);
+    return G.schemesFor(s) ? s : 'he';
+  }
+  const schemes = () => G.schemesFor(script());
+  /* what each script calls the view, by depth: Hebrew מילוי, Greek ὀνόματα */
+  const TERMS = {
+    he: { name: ['Milui', "Milui d'Milui"], depth: ['מילוי Milui', 'מילוי דמילוי Milui²'],
+          title: 'Hebrew עברית', badge: 'Hebrew עברית' },
+    el: { name: ['Onomata', 'Onomata Onomaton'],
+          depth: ['ὀνόματα Onomata', 'ὀνόματα ὀνομάτων Onomata²'],
+          title: 'Greek Ελληνικά', badge: 'Greek Ελληνικά' },
   };
 
   // the Custom scheme reads the table the studio saved, if any
@@ -68,10 +89,11 @@
 
   /* ---- analysis ------------------------------------------------------------- */
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
-  // letter tables: every Hebrew cipher that values letters one by one
+  // letter tables: every cipher of the script that values letters one by one
+  const defaultSpec = () => G.CIPHERS[script()][G.DEFAULT_CIPHER[script()]];
   const valueCiphers = () =>
-    Object.entries(G.CIPHERS.he).filter(([, s]) => !s.building && !s.fold && !s.transform);
-  const valuesSpec = () => G.CIPHERS.he[state.values] || G.CIPHERS.he[G.DEFAULT_CIPHER.he];
+    Object.entries(G.CIPHERS[script()]).filter(([, s]) => !s.building && !s.fold && !s.transform);
+  const valuesSpec = () => G.CIPHERS[script()][state.values] || defaultSpec();
   const letterValue = (letter, spec) => sum(G.getValues(letter, spec.map).values);
 
   // a letter and, down to `depth`, the letters of its name beneath it.
@@ -93,9 +115,10 @@
   function analyse(text, opts = {}) {
     const scheme = opts.scheme || state.scheme;
     const spec = opts.spec || valuesSpec();
+    const sc = script();
     const words = [];
     for (const raw of text.trim().split(/\s+/)) {
-      if (!raw || G.detectScript(raw) !== 'he') continue;
+      if (!raw || G.detectScript(raw) !== sc) continue;
       // letters without a spelling (none in the shipped schemes) are skipped
       const letters = G.getValues(raw, spec.map).kept
         .filter((g) => G.chooseSpelling(g, scheme))
@@ -120,13 +143,13 @@
     return a.primeIndex ? ` [${G.ordinal(a.primeIndex)} prime]` : ' [prime]';
   };
   const isPrime = (n) => { const a = G.analyzeNumber(n); return !!(a && a.isPrime); };
-  const depthName = () => (state.depth === 2 ? "Milui d'Milui" : 'Milui');
-  const schemeName = (key) => `${G.SCHEMES[key].name} ${G.SCHEMES[key].heb}`;
+  const depthName = () => TERMS[script()].name[state.depth - 1];
+  const schemeName = (key) => `${schemes()[key].name} ${schemes()[key].heb}`;
   // the letter table the fillings are valued with, by the studio's short
   // Hebrew tag. It is labelled as values so it can't be read as a second
   // scheme (Standard רגיל · קטן); the regular table is the default and goes
   // unnamed, as in the studio's line
-  const tableName = (spec) => (spec === G.CIPHERS.he[G.DEFAULT_CIPHER.he] ? ''
+  const tableName = (spec) => (spec === defaultSpec() ? ''
     : `, values: ${spec.heb || spec.line || spec.label}`);
 
   /* ---- drawing -------------------------------------------------------------- */
@@ -229,13 +252,14 @@
     stage.innerHTML = '';
     if (!analysis.words.length) {
       stage.innerHTML = '<div class="empty-state"><div class="big-glyphs">◎</div>' +
-        '<p>Type a Hebrew word or phrase to draw the rings of its milui.</p></div>';
+        '<p>Type a Hebrew or Greek word or phrase to draw the rings of its letter names.</p></div>';
       $('art-title').textContent = '—';
       return analysis;
     }
     const items = analysis.words.map((w) => ({ w, r: wheelRadius(w) }));
 
-    // greedy wrap into lines; Hebrew lays its words right to left
+    // greedy wrap into lines; Hebrew lays its words right to left, Greek
+    // left to right
     const lines = [];
     let line = [], lineW = 0;
     for (const item of items) {
@@ -254,7 +278,7 @@
       maxW = Math.max(maxW, totalW);
       const lineR = Math.max(...ln.map((it) => it.r));
       let x = -totalW / 2;
-      for (const item of [...ln].reverse()) {
+      for (const item of (script() === 'he' ? [...ln].reverse() : ln)) {
         root.appendChild(drawWheel(item.w, x + item.r, y + TITLE_H + lineR, delay));
         x += 2 * item.r + WORD_GAP;
       }
@@ -290,7 +314,7 @@
     svg.style.aspectRatio = `${w} / ${h}`;
     svg.appendChild(root);
     stage.appendChild(svg);
-    $('art-title').textContent = `Hebrew עברית — ${name}`;
+    $('art-title').textContent = `${TERMS[script()].title} — ${name}`;
     return analysis;
   }
 
@@ -305,15 +329,21 @@
     return b;
   }
   function syncControls() {
-    $('depth-seg').querySelectorAll('button').forEach((b) =>
-      b.classList.toggle('active', Number(b.dataset.depth) === state.depth));
+    const terms = TERMS[script()];
+    $('depth-seg').querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.depth) === state.depth);
+      b.textContent = terms.depth[Number(b.dataset.depth) - 1];
+    });
+    const badge = $('script-badge');
+    badge.textContent = terms.badge;
+    badge.className = 'script-badge ' + script();
 
     // one pill per scheme and per letter table, each with the phrase's
     // total at this depth; a prime total gets the studio's red border
-    const schemes = $('schemes');
-    schemes.innerHTML = '';
-    for (const [key, spec] of Object.entries(G.SCHEMES)) {
-      schemes.appendChild(pill(spec.name, spec.heb, analyse(state.text, { scheme: key }).total,
+    const schemeBox = $('schemes');
+    schemeBox.innerHTML = '';
+    for (const [key, spec] of Object.entries(schemes())) {
+      schemeBox.appendChild(pill(spec.name, spec.heb, analyse(state.text, { scheme: key }).total,
         key === state.scheme, () => { state.scheme = key; render(); }));
     }
     const values = $('values');
@@ -341,10 +371,99 @@
   $('chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
+    remember($('phrase'));
     $('phrase').value = chip.dataset.text;
-    state.text = chip.dataset.text;
-    render();
+    commit($('phrase'));
   });
+
+  /* ---- word keys -------------------------------------------------------------- */
+  // graphemes with a rabati superscript run kept on its letter
+  const tokens = (word) => {
+    const out = [];
+    for (const g of G.graphemes(word)) {
+      if (g in G.SUPERSCRIPT_DIGITS && out.length) out[out.length - 1] += g;
+      else out.push(g);
+    }
+    return out;
+  };
+  // Every key press on the phrase box (the word keys, a sample chip) first
+  // remembers the text and selection it rewrites, so the undo key can step
+  // back through them. Typing by hand does not add to the stack.
+  const undoStack = [];
+  const undoKey = document.querySelector('.insert-undo');
+  function remember(ta) {
+    undoStack.push({ value: ta.value, start: ta.selectionStart, end: ta.selectionEnd });
+    if (undoStack.length > 50) undoStack.shift();
+    undoKey.disabled = false;
+  }
+  function commit(ta) { state.text = ta.value; render(); }
+  undoKey.addEventListener('click', () => {
+    const ta = $('phrase');
+    const snap = undoStack.pop();
+    if (!snap) return;
+    ta.focus();
+    ta.value = snap.value;
+    ta.setSelectionRange(snap.start, snap.end);
+    undoKey.disabled = !undoStack.length;
+    commit(ta);
+  });
+
+  // רבתי key: the letter before the caret (or the selection) takes the ×1000
+  // mark; pressing it on a marked letter takes the mark off again
+  const SUP_RE = /[⁰¹²³⁴⁵⁶⁷⁸⁹]/;
+  document.querySelector('.insert-rabati').addEventListener('click', () => {
+    const ta = $('phrase');
+    ta.focus();
+    let start = ta.selectionStart ?? ta.value.length;
+    let end = ta.selectionEnd ?? start;
+    const caret = start === end;
+    while (end < ta.value.length && SUP_RE.test(ta.value[end])) end++;
+    if (caret) while (start > 0 && SUP_RE.test(ta.value[start - 1])) start--;
+    const sel = ta.value.slice(start, end);
+    const insert = SUP_RE.test(sel) ? G.stripSuperscripts(sel) : sel + G.RABATI_MARK;
+    remember(ta);
+    ta.setRangeText(insert, start, end, 'end');
+    commit(ta);
+  });
+
+  // A word key rewrites the selected words (or the whole text when nothing
+  // is selected) with `expand`. The result stays selected, so pressing the
+  // key again applies the same expansion to every word it just wrote.
+  const bindWordKey = (selector, expand) => {
+    document.querySelector(selector).addEventListener('click', () => {
+      const ta = $('phrase');
+      ta.focus();
+      let start = ta.selectionStart ?? 0;
+      let end = ta.selectionEnd ?? start;
+      if (start === end) { start = 0; end = ta.value.length; }
+      const sel = ta.value.slice(start, end);
+      start += sel.length - sel.trimStart().length;
+      end -= sel.length - sel.trimEnd().length;
+      const words = sel.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return;
+      remember(ta);
+      ta.setRangeText(words.map(expand).join(' '), start, end, 'select');
+      commit(ta);
+    });
+  };
+  // אחור writes each word's prefixes (יהוה → י יה יהו יהוה); רצוא ושוב runs
+  // out by the prefixes and back by the suffixes, the full word once at the
+  // turn; סלם is the ladder, the full word in both runs; מילוי writes every
+  // letter as its name under the chosen scheme. Each written word becomes
+  // its own wheel.
+  const prefixes = (t) => t.map((_, i) => t.slice(0, i + 1).join(''));
+  const suffixes = (t) => t.map((_, i) => t.slice(i).join(''));
+  bindWordKey('.insert-achor', (word) => prefixes(tokens(word)).join(' '));
+  bindWordKey('.insert-ratzo', (word) => {
+    const t = tokens(word);
+    return prefixes(t).concat(suffixes(t).slice(1)).join(' ');
+  });
+  bindWordKey('.insert-sulam', (word) => {
+    const t = tokens(word);
+    return prefixes(t).concat(suffixes(t)).join(' ');
+  });
+  bindWordKey('.insert-milui', (word) =>
+    tokens(word).map((t) => G.chooseSpelling(t, state.scheme) || t).join(' '));
 
   /* ---- export ---------------------------------------------------------------- */
   const safeName = () =>
