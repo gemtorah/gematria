@@ -55,8 +55,8 @@
   const CIPHER_HUES = {
     he: { hechrachi: 237, gadol: 259, siduri: 200, katan: 174, katanSofit: 163, katanMilim: 152,
           atbash: 188, ayakBachar: 276, boneh: 218, mikum: 291, shivui: 345, ratzoVashov: 305,
-          tosefetMigraat: 330, pratiSiduri: 246 },
-    el: { isopsephy: 237, ordinal: 200, small: 174, building: 218, ladder: 330 },
+          tosefetMigraat: 330, pratiSiduri: 246, neelam: 318 },
+    el: { isopsephy: 237, ordinal: 200, small: 174, building: 218, ladder: 330, hidden: 318 },
     en: { sumerian: 237, ordinal: 200, reverse: 188, atbash: 188, reduction: 174,
           isopsephy: 152, agrippa: 276, building: 218, buildingSumerian: 259, ladder: 330, ladderSumerian: 305 },
   };
@@ -207,7 +207,9 @@
       const bare = kept.map((g) => G.stripMarks(g));
       if (spec.groups) {
         const labels = spec.groups(bare);
-        if (spec.substitution) word.subs = labels;
+        // a spelled cipher's labels are runs of letters (וד · א · יו), kept
+        // apart when the word's reading is written out
+        if (spec.substitution) { word.subs = labels; word.subSep = spec.spelled ? ' ' : ''; }
         else word.groups = labels;
       }
       if (spec.families) word.fams = spec.families(bare);
@@ -993,17 +995,32 @@
   const NAME_TERMS = {
     he: { tab: 'Milui מילוי', depth: ['מילוי Milui', 'מילוי דמילוי Milui²'],
           title: ['מילוי · Milui', "מילוי דמילוי · Milui d'Milui"],
+          revealed: 'נגלה Nigleh (revealed)', hidden: 'נעלם Ne\'elam (hidden)',
           name: ['Milui', "Milui d'Milui"], short: ['Milui', 'Milui²'],
           low: ['milui', 'milui²'], lowLong: ['milui', "milui d'milui"] },
     el: { tab: 'Onomata ὀνόματα', depth: ['ὀνόματα Onomata', 'ὀνόματα ὀνομάτων Onomata²'],
           title: ['ὀνόματα · Letter Names', 'ὀνόματα ὀνομάτων · Names of the Names'],
+          revealed: 'Revealed', hidden: 'Hidden',
           name: ['Onomata', 'Onomata Onomaton'], short: ['Onomata', 'Onomata²'],
           low: ['onomata', 'onomata²'], lowLong: ['onomata', 'onomata onomaton'] },
   };
   const terms = (script) => NAME_TERMS[script || state.miluiScript] || NAME_TERMS.he;
   const depthIx = () => (state.miluiDepth === 2 ? 1 : 0);
+  /* the plain value of the phrase's named letters — the revealed part of
+   * every filling, whatever the scheme or depth */
+  const revealedTotal = () => G.miluiTotal(state.text, state.scheme) -
+    G.neelamTotal(state.text, state.scheme);
   const selectedSchemes = () => Object.keys(schemes())
     .filter((k) => k === state.scheme || state.schemeSet.has(k));
+
+  /* the phrase's selected cipher when its table comes from a naming scheme */
+  function spelledSpec(analysis) {
+    if (!analysis.letters || !G.schemesFor(analysis.script)) return null;
+    const spec = G.CIPHERS[analysis.script][
+      state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script]];
+    return spec && spec.spelled ? spec : null;
+  }
+  const schemeTag = () => `${schemes()[state.scheme].name} ${schemes()[state.scheme].heb}`;
 
   function pickScheme(key, add) {
     if (!add) { state.scheme = key; state.schemeSet.clear(); return; }
@@ -1022,11 +1039,29 @@
 
   function syncSchemes(analysis) {
     const box = $('schemes');
-    const show = state.view === 'milui' || state.view === 'compare';
+    // a spelled cipher (ne'elam) takes its letter table from a naming
+    // scheme, so the values view shows the pills too, each with the phrase's
+    // total under that scheme; there the pick is always a single scheme
+    const spelled = state.view === 'values' && spelledSpec(analysis);
+    const show = state.view === 'milui' || state.view === 'compare' || !!spelled;
     box.classList.toggle('visible', show);
     box.innerHTML = '';
     if (!show) return;
     if (state.view === 'compare') { buildComparePills(box); return; }
+    if (spelled) {
+      for (const [key, spec] of Object.entries(schemes())) {
+        const t = G.neelamTotal(state.text, key);
+        const b = document.createElement('button');
+        b.className = 'scheme-pill' + (key === state.scheme ? ' active' : '') +
+          (isPrime(t) ? ' prime' : '');
+        b.innerHTML = `<span class="s-name">${spec.name}</span>` +
+          `<span class="s-heb">${spec.heb}</span>` +
+          `<span class="s-total">${t.toLocaleString()}</span>`;
+        b.addEventListener('click', () => { pickScheme(key, false); render(); });
+        box.appendChild(b);
+      }
+      return;
+    }
     // Multi: clicks add or remove a scheme instead of switching to it; the
     // picked schemes each give a row in Copy Line. Ctrl/⌘/Shift-click does
     // the same without turning the mode on.
@@ -1600,22 +1635,25 @@
     // the art under the pointer is about to be replaced — no pointerleave
     // will fire, so drop any lingering tooltip explicitly
     tooltip.classList.remove('show');
-    const analysis = analyse(state.text);
-    const hasNames = !!G.schemesFor(analysis.script);
-    const compare = state.view === 'compare';
-
-    // milui tab availability: Hebrew and Greek letters have names to spell.
     // The scheme pills follow the phrase's script; a scheme the new script
-    // lacks falls back to its standard names.
-    const miluiTab = $('milui-tab');
-    miluiTab.disabled = !hasNames;
-    if (!hasNames && state.view === 'milui') state.view = 'values';
-    if (hasNames && analysis.script !== state.miluiScript) {
-      state.miluiScript = analysis.script;
+    // lacks falls back to its standard names. This is settled before the
+    // phrase is analysed, since the ne'elam ciphers read the chosen scheme.
+    const textScript = G.detectScript(state.text);
+    if (G.schemesFor(textScript) && textScript !== state.miluiScript) {
+      state.miluiScript = textScript;
       state.schemeSet.clear();
       $('config-card').hidden = true;
     }
     if (!(state.scheme in schemes())) state.scheme = G.defaultScheme(state.miluiScript);
+    G.setNeelamScheme(state.miluiScript, state.scheme);
+    const analysis = analyse(state.text);
+    const hasNames = !!G.schemesFor(analysis.script);
+    const compare = state.view === 'compare';
+
+    // milui tab availability: Hebrew and Greek letters have names to spell
+    const miluiTab = $('milui-tab');
+    miluiTab.disabled = !hasNames;
+    if (!hasNames && state.view === 'milui') state.view = 'values';
     // the tab and depth buttons take the name the phrase's script gives the view
     const tm = terms(hasNames ? analysis.script : 'he');
     miluiTab.textContent = tm.tab;
@@ -1693,6 +1731,10 @@
           : state.miluiDepth === 2 ? G.miluiDmiluiTotal(state.text, key)
           : G.miluiTotal(state.text, key),
       }));
+      // the drawn total split into the word itself and what the spelling adds
+      const rv = revealedTotal();
+      facts.push({ label: `${terms().revealed} · the word itself`, value: rv },
+        { label: `${terms().hidden} · ${schemeTag()}`, value: mil.total - rv });
     } else if (analysis.letters) {
       const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
       const spec = G.CIPHERS[analysis.script][cipherKey];
@@ -1702,7 +1744,7 @@
       art = spec.fold && analysis.words.every((w) => w.folded)
         ? renderFolded(analysis)
         : renderGrid(analysis);
-      title = spec.label;
+      title = spec.label + (spec.spelled ? ` — ${schemeTag()}` : '');
       source = spec.source || null;
       facts = cipherFacts(analysis, cipherKey);
     }
@@ -1907,6 +1949,7 @@
         lines.push(`${word.raw} — ${tm.low[dx]} ${sub}`, ...rows, '');
       }
       lines.push(`${tm.name[dx]} total: ${total}`,
+        `${tm.revealed}: ${revealedTotal()} + ${tm.hidden}: ${total - revealedTotal()}`,
         ...numberLines(total),
         `Digital root: ${G.digitalRoot(total)}`);
       // every scheme's total, matching the scheme pills and the insights card
@@ -1916,7 +1959,7 @@
     } else {
       const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
       const spec = G.CIPHERS[analysis.script][cipherKey];
-      lines.push(`Cipher: ${spec.label}`);
+      lines.push(`Cipher: ${spec.label}` + (spec.spelled ? ` — ${schemeTag()}` : ''));
       if (spec.source) lines.push(`Source: "${spec.source.quote}" (${spec.source.cite})`);
       lines.push(rule);
       for (const word of analysis.words) {
@@ -1940,7 +1983,7 @@
         // substitution ciphers first show the word the math is done on
         // ← so the arrow points from the original toward the substituted
         // word when the line renders right-to-left
-        lines.push(`${word.raw} ` + (word.subs ? `← ${word.subs.join('')} ` : '') + '= ' +
+        lines.push(`${word.raw} ` + (word.subs ? `← ${word.subs.join(word.subSep)} ` : '') + '= ' +
           word.kept.map((letter, i) =>
             `${labels ? labels[i] : G.stripMarks(letter)}(${word.values[i]})`)
             .join(' + ') + ` = ${sum}`);
@@ -2086,7 +2129,7 @@
     const counts = `\n${countRow(analysis.letters)}`;
     if (analysis.words.length === 1) {
       const word = analysis.words[0];
-      return `${word.raw} ` + (word.subs ? `← ${word.subs.join('')} ` : '') +
+      return `${word.raw} ` + (word.subs ? `← ${word.subs.join(word.subSep)} ` : '') +
         `${word.building ? '-' : '='} ${detail(word)}${primeTag(analysis.total)} (${name})` + counts;
     }
     // per-word details joined by spaces, then the grand total behind a dash so

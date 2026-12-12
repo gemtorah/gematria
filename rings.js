@@ -7,8 +7,8 @@
  * any radius: letter, name, name of the name.
  * Each ring has its own colour: gold for the word, indigo for its milui,
  * teal for the milui d'milui. The first letter of a name is the letter
- * itself — the revealed part — and the rest is the hidden filling it
- * adds; the revealed letters of every ring add up to the plain word, so
+ * itself — the revealed part, נגלה — and the rest is the hidden filling
+ * it adds, נעלם; the revealed letters of every ring add up to the plain word, so
  * each wheel closes with revealed + hidden = total. Scheme and letter table are
  * chosen apart: any per-letter table (regular, reduced, ordinal …) can
  * value the rings. Rings run clockwise from twelve o'clock.
@@ -58,10 +58,14 @@
   /* what each script calls the view, by depth: Hebrew מילוי, Greek ὀνόματα */
   const TERMS = {
     he: { name: ['Milui', "Milui d'Milui"], depth: ['מילוי Milui', 'מילוי דמילוי Milui²'],
-          title: 'Hebrew עברית', badge: 'Hebrew עברית' },
+          title: 'Hebrew עברית', badge: 'Hebrew עברית',
+          // a left-to-right mark after each Hebrew word keeps its number
+          // on its right: נגלה 26 + נעלם 46
+          split: (r, h) => `נגלה\u200E ${r} + נעלם\u200E ${h}` },
     el: { name: ['Onomata', 'Onomata Onomaton'],
           depth: ['ὀνόματα Onomata', 'ὀνόματα ὀνομάτων Onomata²'],
-          title: 'Greek Ελληνικά', badge: 'Greek Ελληνικά' },
+          title: 'Greek Ελληνικά', badge: 'Greek Ελληνικά',
+          split: (r, h) => `revealed ${r} + hidden ${h}` },
   };
 
   // the Custom scheme reads the table the studio saved, if any
@@ -92,7 +96,8 @@
   // letter tables: every cipher of the script that values letters one by one
   const defaultSpec = () => G.CIPHERS[script()][G.DEFAULT_CIPHER[script()]];
   const valueCiphers = () =>
-    Object.entries(G.CIPHERS[script()]).filter(([, s]) => !s.building && !s.fold && !s.transform);
+    Object.entries(G.CIPHERS[script()])
+      .filter(([, s]) => !s.building && !s.fold && !s.transform && !s.spelled);
   const valuesSpec = () => G.CIPHERS[script()][state.values] || defaultSpec();
   const letterValue = (letter, spec) => sum(G.getValues(letter, spec.map).values);
 
@@ -241,7 +246,7 @@
     g.appendChild(txt(0, R + 30, String(word.total), 26, ART.text, 800, ART.sans));
     g.appendChild(txt(0, R + 54, word.rings.map((r) => r.total).join(' → '), 13, ART.muted, 600, ART.sans));
     g.appendChild(txt(0, R + 72,
-      `revealed ${word.revealed} + hidden ${word.hidden}`, 12, ART.muted, 500, ART.sans));
+      TERMS[script()].split(word.revealed, word.hidden), 12, ART.muted, 500, ART.sans));
     return g;
   }
 

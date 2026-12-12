@@ -11,7 +11,7 @@
  *   src/milui-options.js     inventory of letter-name spellings
  *   src/milui-greek.js       Greek letter names and their schemes
  *   src/milui-schemes.js     one self-contained declaration per milui scheme
- *   src/milui-calc.js        milui, milui d'milui and spectrum calculations
+ *   src/milui-calc.js        milui, milui d'milui, ne'elam and spectrum calculations
  *
  * Each module validates its own tables at load; cross-scheme identities
  * (the Name's signature totals, the milui² identity) live in milui-calc.js.
