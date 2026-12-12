@@ -311,6 +311,14 @@
       analysis.total + primeTag(analysis.total) + ` — ${name}`;
     root.appendChild(txt(0, capY, caption, 15, ART.muted, 600, ART.sans));
     maxW = Math.max(maxW, caption.length * 8.6);
+    // a phrase also gets the split of its total: every wheel's revealed
+    // part together, and every wheel's hidden part together
+    if (multi) {
+      capY += 24;
+      root.appendChild(txt(0, capY, TERMS[script()].split(
+        sum(analysis.words.map((wd) => wd.revealed)),
+        sum(analysis.words.map((wd) => wd.hidden))), 15, ART.muted, 600, ART.sans));
+    }
 
     const m = 24;
     const w = maxW + 2 * m, h = capY + 20 + m;
