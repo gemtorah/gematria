@@ -2487,15 +2487,11 @@
   bindWordKey('.insert-ratzo', ratzoExpand);
   bindWordKey('.insert-sulam', sulamExpand);
   bindWordKey('.insert-milui', miluiExpand);
-  // נעלם key: every letter is written as the hidden letters of its name —
-  // the name without its first letter — under the chosen scheme (יהוה → וד
-  // א יו א), so any cipher can then be run on the hidden letters alone. A
-  // letter that is its own whole name (υ) leaves nothing behind.
-  const neelamExpand = (word) => achorTokens(word).map((t) => {
-    const hidden = G.hiddenPart(t, state.scheme);
-    return hidden == null ? t : hidden;
-  }).filter(Boolean).join(' ');
-  bindWordKey('.insert-neelam', neelamExpand);
+  // נעלם key: every word loses its first letter, leaving its hidden letters
+  // (יוד → וד). After the מילוי key each word is a letter name, so the two
+  // keys together give the ne'elam of the phrase (יהוה → יוד הא ויו הא →
+  // וד א יו א); a one-letter word leaves nothing and is dropped.
+  bindWordKey('.insert-neelam', (word) => achorTokens(word).slice(1).join(''));
 
   $('chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');

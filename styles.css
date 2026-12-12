@@ -199,6 +199,7 @@ header { text-align: center; margin-bottom: 34px; }
 .insert-ratzo,
 .insert-sulam,
 .insert-milui,
+.insert-neelam,
 .insert-undo {
   white-space: nowrap;
   font-family: var(--serif);
@@ -217,6 +218,7 @@ header { text-align: center; margin-bottom: 34px; }
 .insert-ratzo:hover,
 .insert-sulam:hover,
 .insert-milui:hover,
+.insert-neelam:hover,
 .insert-undo:hover:not(:disabled) {
   border-color: rgba(217, 171, 74, 0.5);
   box-shadow: 0 0 0 4px rgba(217, 171, 74, 0.12);
