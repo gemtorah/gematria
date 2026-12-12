@@ -994,11 +994,13 @@
     he: { tab: 'Milui מילוי', depth: ['מילוי Milui', 'מילוי דמילוי Milui²'],
           title: ['מילוי · Milui', "מילוי דמילוי · Milui d'Milui"],
           revealed: 'נגלה Nigleh (revealed)', hidden: 'נעלם Ne\'elam (hidden)',
+          revealedShort: 'נגלה', hiddenShort: 'נעלם',
           name: ['Milui', "Milui d'Milui"], short: ['Milui', 'Milui²'],
           low: ['milui', 'milui²'], lowLong: ['milui', "milui d'milui"] },
     el: { tab: 'Onomata ὀνόματα', depth: ['ὀνόματα Onomata', 'ὀνόματα ὀνομάτων Onomata²'],
           title: ['ὀνόματα · Letter Names', 'ὀνόματα ὀνομάτων · Names of the Names'],
           revealed: 'Revealed', hidden: 'Hidden',
+          revealedShort: 'revealed', hiddenShort: 'hidden',
           name: ['Onomata', 'Onomata Onomaton'], short: ['Onomata', 'Onomata²'],
           low: ['onomata', 'onomata²'], lowLong: ['onomata', 'onomata onomaton'] },
   };
@@ -2015,8 +2017,10 @@
    * A second row counts the letters the line adds up — Letters: 4 — so a
    * word written out with the אחור / סלם / מילוי keys shows how far it has
    * grown. The compare view puts both phrases' counts on one row.
-   * With several milui schemes selected the milui view gives one line per
-   * scheme, one under the other; the milui view has no count row. */
+   * With several milui schemes selected the milui view gives one block per
+   * scheme, one under the other: the line, then the phrase with its
+   * revealed value and the hidden letters with theirs. The milui view has
+   * no count row. */
   const primeTag = (n) => {
     const a = G.analyzeNumber(n);
     if (!a || !a.isPrime) return '';
@@ -2027,8 +2031,8 @@
   function miluiLine(analysis, schemeKey) {
     const scheme = schemes()[schemeKey];
     const deep = state.miluiDepth === 2;
-    let total = 0;
-    const words = [], words2 = [];
+    let total = 0, revealed = 0;
+    const words = [], words2 = [], raws = [], hidden = [];
     for (const word of analysis.words.filter((w) => w.script === state.miluiScript)) {
       const spelt = [], spelt2 = [];
       for (const letter of word.kept) {
@@ -2036,17 +2040,32 @@
         const sp = G.chooseSpelling(key, schemeKey);
         if (!sp) continue;
         total += deep ? G.miluiDmiluiValue(key, schemeKey) : G.spellingValue(sp);
+        revealed += G.spellingValue(sp) - G.neelamValue(key, schemeKey);
+        // the hidden letters this letter's filling adds: its name without
+        // the first letter, or at the second depth every name of the
+        // filling, the first of them without its own first letter
+        const chars = Array.from(sp);
+        hidden.push(...(deep
+          ? chars.map((c, i) => Array.from(G.chooseSpelling(c, schemeKey)).slice(i ? 0 : 1).join(''))
+          : [chars.slice(1).join('')]).filter(Boolean));
         spelt.push(sp);
         // second filling: every letter of the first spelling spelled again
         if (deep) spelt2.push(Array.from(sp)
           .map((c) => G.chooseSpelling(c, schemeKey)).join(' '));
       }
-      if (spelt.length) { words.push(spelt.join(' ')); words2.push(spelt2.join(' ')); }
+      if (spelt.length) {
+        words.push(spelt.join(' ')); words2.push(spelt2.join(' ')); raws.push(word.raw);
+      }
     }
+    // two more rows split the total: the phrase with its revealed value,
+    // and the hidden letters with theirs
+    const tm = terms();
     return words.join(' ') +
       (deep ? ` - ${words2.join(' ')}` : '') + ` = ${total}${primeTag(total)}` +
-      ` (${terms().name[depthIx()]}` +
-      ` ${schemeLabel(scheme)}) - ${state.text.trim()}`;
+      ` (${tm.name[depthIx()]}` +
+      ` ${schemeLabel(scheme)}) - ${state.text.trim()}` +
+      `\n${raws.join(' ')} - ${tm.revealedShort} ${revealed}` +
+      `\n${hidden.join(' ')} - ${tm.hiddenShort} ${total - revealed}`;
   }
   function buildShortLine(analysis) {
     if (state.view === 'compare') {
