@@ -182,7 +182,7 @@
       // πυθμένες, "roots" (Hippolytus, Refutation IV.14): every isopsephy
       // value without its zeros (ι = 1, κ = 2, ρ = 1 …), the Greek
       // counterpart of מספר קטן. Ιησους = 1+8+2+7+4+2 = 24
-      small:     { label: 'Greek Pythmenes (πυθμένες)', short: 'roots', line: 'Gr. Pythmenes', map: greek.GREEK_SMALL },
+      small:     { label: 'Greek Reduced', short: 'reduced', line: 'Gr. Reduced', map: greek.GREEK_SMALL },
       building:  { label: 'Greek Building Gematria', short: 'building', line: 'Gr. Building', map: greek.GREEK_VALUES,
                    transform: core.cumulative, building: true, groups: runningPrefixes },
       // the Hebrew תוספת ומגרעת ladder read with isopsephy values; named for
