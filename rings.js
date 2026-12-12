@@ -11,7 +11,10 @@
  * it adds, נעלם; the revealed letters of every ring add up to the plain word, so
  * each wheel closes with revealed + hidden = total. Scheme and letter table are
  * chosen apart: any per-letter table (regular, reduced, ordinal …) can
- * value the rings. Rings run clockwise from twelve o'clock.
+ * value the rings. A wheel is read across its top the way its script is
+ * written: a Greek word starts at nine o'clock and runs clockwise, left
+ * to right over the top; a Hebrew word starts at three o'clock and runs
+ * counter-clockwise, right to left over the top.
  * ========================================================================== */
 (function () {
   'use strict';
@@ -162,15 +165,23 @@
   const MIN_ARC = 30;              // least arc length of an outer cell
   const TITLE_H = 20, VALUE_H = 86, WORD_GAP = 50, MAX_LINE_W = 1500;
 
-  // clockwise from twelve o'clock
-  const pt = (r, a) => [r * Math.sin(a), -r * Math.cos(a)];
+  // Reading direction of the wheels, set per render from the script: Greek
+  // runs clockwise from nine o'clock, Hebrew counter-clockwise from three,
+  // so either way the word begins on its reading side and crosses the top
+  // in its own direction. `a` is the distance travelled round the wheel.
+  let rtl = false;
+  const pt = (r, a) => {
+    const th = rtl ? Math.PI / 2 - a : a - Math.PI / 2;   // angle from twelve, clockwise
+    return [r * Math.sin(th), -r * Math.cos(th)];
+  };
   function sector(r0, r1, a0, a1) {
     const span = Math.min(a1 - a0, 2 * Math.PI - 1e-4);
     const big = span > Math.PI ? 1 : 0;
+    const out = rtl ? 0 : 1, back = rtl ? 1 : 0;           // arc sweep, out and back
     const [x0, y0] = pt(r1, a0), [x1, y1] = pt(r1, a0 + span);
     const [x2, y2] = pt(r0, a0 + span), [x3, y3] = pt(r0, a0);
-    return `M${x0} ${y0}A${r1} ${r1} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}` +
-      `A${r0} ${r0} 0 ${big} 0 ${x3} ${y3}Z`;
+    return `M${x0} ${y0}A${r1} ${r1} 0 ${big} ${out} ${x1} ${y1}L${x2} ${y2}` +
+      `A${r0} ${r0} 0 ${big} ${back} ${x3} ${y3}Z`;
   }
 
   // one word's wheel centred on (cx, cy); k scales it so the outer ring's
@@ -252,6 +263,7 @@
   function render() {
     const stage = $('stage');
     const analysis = analyse(state.text);
+    rtl = script() === 'he';
     syncControls(analysis);
     stage.innerHTML = '';
     if (!analysis.words.length) {
