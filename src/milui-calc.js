@@ -1,7 +1,6 @@
 /* ==========================================================================
  * milui-calc.js — milui, milui d'milui, ne'elam and full-spectrum
- * calculations; registers the ne'elam ciphers, whose table follows the
- * selected naming scheme.
+ * calculations.
  * Part of the Gematria module set (see gematria.js for the layout).
  *
  * Pure consumers of milui-schemes: given a phrase and a scheme key they
@@ -13,14 +12,12 @@
       require('./core.js'),
       require('./alphabet-hebrew.js'),
       require('./milui-options.js'),
-      require('./milui-schemes.js'),
-      require('./alphabet-greek.js'),
-      require('./ciphers.js'));
+      require('./milui-schemes.js'));
   } else {
     const M = root.GematriaModules = root.GematriaModules || {};
-    M.miluiCalc = factory(M.core, M.hebrew, M.miluiOptions, M.miluiSchemes, M.greek, M.ciphers);
+    M.miluiCalc = factory(M.core, M.hebrew, M.miluiOptions, M.miluiSchemes);
   }
-})(globalThis, function (core, hebrew, options, schemes, greek, ciphers) {
+})(globalThis, function (core, hebrew, options, schemes) {
   'use strict';
   const { assert, graphemes, stripMarks } = core;
   const { SCHEMES, chooseSpelling, spellingOptions, spellingValue } = schemes;
@@ -81,41 +78,6 @@
     for (const g of graphemes(text)) total += neelamValue(g, scheme) || 0;
     return total;
   }
-
-  // The ne'elam ciphers read whichever scheme each script has selected, so
-  // their letter table follows the scheme pills. A key the script lacks is
-  // ignored, keeping the last valid choice.
-  const neelamScheme = { he: schemes.defaultScheme('he'), el: schemes.defaultScheme('el') };
-  function setNeelamScheme(script, key) {
-    const reg = schemes.schemesFor(script);
-    if (reg && key in reg) neelamScheme[script] = key;
-  }
-  const getNeelamScheme = (script) => neelamScheme[script];
-  const SCRIPT_LETTERS = { he: hebrew.HEBREW_VALUES, el: greek.GREEK_VALUES };
-  function neelamMap(script) {
-    const map = {};
-    for (const L of Object.keys(SCRIPT_LETTERS[script])) {
-      const v = neelamValue(L, neelamScheme[script]);
-      if (v != null) map[L] = v;
-    }
-    return map;
-  }
-  // `spelled` marks a cipher whose table comes from a naming scheme; each
-  // letter is labelled with the hidden letters it is counted as (י → וד),
-  // a dash where the name is the letter alone (υ)
-  const hiddenLabels = (script) => (letters) =>
-    letters.map((l) => hiddenPart(l, neelamScheme[script]) || '–');
-  ciphers.CIPHERS.he.neelam = {
-    label: 'מספר נעלם / Hidden Gematria (Ne\'elam)', short: 'hidden', line: 'Mispar Ne\'elam',
-    get heb() { return 'נעלם ' + SCHEMES[neelamScheme.he].heb; },
-    get map() { return neelamMap('he'); },
-    spelled: true, substitution: true, groups: hiddenLabels('he'),
-  };
-  ciphers.CIPHERS.el.hidden = {
-    label: 'Greek Hidden (Onomata)', short: 'hidden', line: 'Gr. Hidden',
-    get map() { return neelamMap('el'); },
-    spelled: true, substitution: true, groups: hiddenLabels('el'),
-  };
 
   /* Full milui spectrum: every reachable total via Minkowski sums —
    * stays small even when `combos` is astronomically large. */
@@ -181,21 +143,6 @@
     // Greek: λόγος is 373, its names 1355, the hidden letters 982; υ is its own name
     assert(neelamTotal('λόγος', 'byzantine') === 982 && neelamValue('υ', 'byzantine') === 0 &&
       neelamValue('ϝ', 'byzantine') === null, 'greek hidden broken');
-    // the registry ciphers follow the selected scheme
-    setNeelamScheme('he', 'av');
-    const viaCipher = (script, key, word) => core.getValues(word, ciphers.CIPHERS[script][key].map)
-      .values.reduce((a, b) => a + b, 0);
-    assert(viaCipher('he', 'neelam', NAME) === 46 &&
-      ciphers.CIPHERS.he.neelam.heb === 'נעלם ע״ב' &&
-      ciphers.CIPHERS.he.neelam.groups(Array.from(NAME)).join(' ') === 'וד י יו י',
-      "ne'elam cipher under yodin broken");
-    setNeelamScheme('he', 'no-such-scheme');
-    assert(getNeelamScheme('he') === 'av', "ne'elam scheme accepted an unknown key");
-    setNeelamScheme('he', schemes.defaultScheme('he'));
-    assert(viaCipher('he', 'neelam', NAME) === 28 && viaCipher('el', 'hidden', 'λόγος') === 982 &&
-      !/[A-Za-z]/.test(ciphers.CIPHERS.he.neelam.heb) &&
-      ciphers.CIPHERS.el.hidden.line.length <= 20, "ne'elam cipher defaults broken");
-
     // milui d'milui: hand-computed landmark (א → אלף → אלף,למד,פא under Alafin
     // = 111+74+81) plus the defining identity — the filling of the filling
     // equals the plain milui of the concatenated first filling
@@ -215,6 +162,6 @@
 
   return {
     miluiTotal, miluiDmiluiValue, miluiDmiluiTotal, enumerateMilui,
-    hiddenPart, neelamValue, neelamTotal, setNeelamScheme, getNeelamScheme,
+    hiddenPart, neelamValue, neelamTotal,
   };
 });

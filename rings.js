@@ -96,8 +96,7 @@
   // letter tables: every cipher of the script that values letters one by one
   const defaultSpec = () => G.CIPHERS[script()][G.DEFAULT_CIPHER[script()]];
   const valueCiphers = () =>
-    Object.entries(G.CIPHERS[script()])
-      .filter(([, s]) => !s.building && !s.fold && !s.transform && !s.spelled);
+    Object.entries(G.CIPHERS[script()]).filter(([, s]) => !s.building && !s.fold && !s.transform);
   const valuesSpec = () => G.CIPHERS[script()][state.values] || defaultSpec();
   const letterValue = (letter, spec) => sum(G.getValues(letter, spec.map).values);
 

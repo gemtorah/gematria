@@ -55,8 +55,8 @@
   const CIPHER_HUES = {
     he: { hechrachi: 237, gadol: 259, siduri: 200, katan: 174, katanSofit: 163, katanMilim: 152,
           atbash: 188, ayakBachar: 276, boneh: 218, mikum: 291, shivui: 345, ratzoVashov: 305,
-          tosefetMigraat: 330, pratiSiduri: 246, neelam: 318 },
-    el: { isopsephy: 237, ordinal: 200, small: 174, building: 218, ladder: 330, hidden: 318 },
+          tosefetMigraat: 330, pratiSiduri: 246 },
+    el: { isopsephy: 237, ordinal: 200, small: 174, building: 218, ladder: 330 },
     en: { sumerian: 237, ordinal: 200, reverse: 188, atbash: 188, reduction: 174,
           isopsephy: 152, agrippa: 276, building: 218, buildingSumerian: 259, ladder: 330, ladderSumerian: 305 },
   };
@@ -207,9 +207,7 @@
       const bare = kept.map((g) => G.stripMarks(g));
       if (spec.groups) {
         const labels = spec.groups(bare);
-        // a spelled cipher's labels are runs of letters (וד · א · יו), kept
-        // apart when the word's reading is written out
-        if (spec.substitution) { word.subs = labels; word.subSep = spec.spelled ? ' ' : ''; }
+        if (spec.substitution) word.subs = labels;
         else word.groups = labels;
       }
       if (spec.families) word.fams = spec.families(bare);
@@ -1013,13 +1011,6 @@
   const selectedSchemes = () => Object.keys(schemes())
     .filter((k) => k === state.scheme || state.schemeSet.has(k));
 
-  /* the phrase's selected cipher when its table comes from a naming scheme */
-  function spelledSpec(analysis) {
-    if (!analysis.letters || !G.schemesFor(analysis.script)) return null;
-    const spec = G.CIPHERS[analysis.script][
-      state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script]];
-    return spec && spec.spelled ? spec : null;
-  }
   const schemeTag = () => `${schemes()[state.scheme].name} ${schemes()[state.scheme].heb}`;
 
   function pickScheme(key, add) {
@@ -1039,29 +1030,11 @@
 
   function syncSchemes(analysis) {
     const box = $('schemes');
-    // a spelled cipher (ne'elam) takes its letter table from a naming
-    // scheme, so the values view shows the pills too, each with the phrase's
-    // total under that scheme; there the pick is always a single scheme
-    const spelled = state.view === 'values' && spelledSpec(analysis);
-    const show = state.view === 'milui' || state.view === 'compare' || !!spelled;
+    const show = state.view === 'milui' || state.view === 'compare';
     box.classList.toggle('visible', show);
     box.innerHTML = '';
     if (!show) return;
     if (state.view === 'compare') { buildComparePills(box); return; }
-    if (spelled) {
-      for (const [key, spec] of Object.entries(schemes())) {
-        const t = G.neelamTotal(state.text, key);
-        const b = document.createElement('button');
-        b.className = 'scheme-pill' + (key === state.scheme ? ' active' : '') +
-          (isPrime(t) ? ' prime' : '');
-        b.innerHTML = `<span class="s-name">${spec.name}</span>` +
-          `<span class="s-heb">${spec.heb}</span>` +
-          `<span class="s-total">${t.toLocaleString()}</span>`;
-        b.addEventListener('click', () => { pickScheme(key, false); render(); });
-        box.appendChild(b);
-      }
-      return;
-    }
     // Multi: clicks add or remove a scheme instead of switching to it; the
     // picked schemes each give a row in Copy Line. Ctrl/⌘/Shift-click does
     // the same without turning the mode on.
@@ -1636,8 +1609,7 @@
     // will fire, so drop any lingering tooltip explicitly
     tooltip.classList.remove('show');
     // The scheme pills follow the phrase's script; a scheme the new script
-    // lacks falls back to its standard names. This is settled before the
-    // phrase is analysed, since the ne'elam ciphers read the chosen scheme.
+    // lacks falls back to its standard names.
     const textScript = G.detectScript(state.text);
     if (G.schemesFor(textScript) && textScript !== state.miluiScript) {
       state.miluiScript = textScript;
@@ -1645,7 +1617,6 @@
       $('config-card').hidden = true;
     }
     if (!(state.scheme in schemes())) state.scheme = G.defaultScheme(state.miluiScript);
-    G.setNeelamScheme(state.miluiScript, state.scheme);
     const analysis = analyse(state.text);
     const hasNames = !!G.schemesFor(analysis.script);
     const compare = state.view === 'compare';
@@ -1744,7 +1715,7 @@
       art = spec.fold && analysis.words.every((w) => w.folded)
         ? renderFolded(analysis)
         : renderGrid(analysis);
-      title = spec.label + (spec.spelled ? ` — ${schemeTag()}` : '');
+      title = spec.label;
       source = spec.source || null;
       facts = cipherFacts(analysis, cipherKey);
     }
@@ -1959,7 +1930,7 @@
     } else {
       const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
       const spec = G.CIPHERS[analysis.script][cipherKey];
-      lines.push(`Cipher: ${spec.label}` + (spec.spelled ? ` — ${schemeTag()}` : ''));
+      lines.push(`Cipher: ${spec.label}`);
       if (spec.source) lines.push(`Source: "${spec.source.quote}" (${spec.source.cite})`);
       lines.push(rule);
       for (const word of analysis.words) {
@@ -1983,7 +1954,7 @@
         // substitution ciphers first show the word the math is done on
         // ← so the arrow points from the original toward the substituted
         // word when the line renders right-to-left
-        lines.push(`${word.raw} ` + (word.subs ? `← ${word.subs.join(word.subSep)} ` : '') + '= ' +
+        lines.push(`${word.raw} ` + (word.subs ? `← ${word.subs.join('')} ` : '') + '= ' +
           word.kept.map((letter, i) =>
             `${labels ? labels[i] : G.stripMarks(letter)}(${word.values[i]})`)
             .join(' + ') + ` = ${sum}`);
@@ -2129,7 +2100,7 @@
     const counts = `\n${countRow(analysis.letters)}`;
     if (analysis.words.length === 1) {
       const word = analysis.words[0];
-      return `${word.raw} ` + (word.subs ? `← ${word.subs.join(word.subSep)} ` : '') +
+      return `${word.raw} ` + (word.subs ? `← ${word.subs.join('')} ` : '') +
         `${word.building ? '-' : '='} ${detail(word)}${primeTag(analysis.total)} (${name})` + counts;
     }
     // per-word details joined by spaces, then the grand total behind a dash so

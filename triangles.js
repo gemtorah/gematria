@@ -577,12 +577,7 @@
     schemeSel.appendChild(o);
   }
   schemeSel.value = state.scheme;
-  G.setNeelamScheme('he', state.scheme);
-  schemeSel.addEventListener('change', () => {
-    state.scheme = schemeSel.value;
-    G.setNeelamScheme('he', state.scheme);     // the נעלם value table follows it
-    render();
-  });
+  schemeSel.addEventListener('change', () => { state.scheme = schemeSel.value; });
 
   /* ---- export ---------------------------------------------------------------- */
   const safeName = () =>
