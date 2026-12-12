@@ -1011,7 +1011,9 @@
   const selectedSchemes = () => Object.keys(schemes())
     .filter((k) => k === state.scheme || state.schemeSet.has(k));
 
-  const schemeTag = () => `${schemes()[state.scheme].name} ${schemes()[state.scheme].heb}`;
+  // a scheme's name with its own-script tag where it has one (Yudin ע״ב, Byzantine)
+  const schemeLabel = (spec) => (spec.heb ? `${spec.name} ${spec.heb}` : spec.name);
+  const schemeTag = () => schemeLabel(schemes()[state.scheme]);
 
   function pickScheme(key, add) {
     if (!add) { state.scheme = key; state.schemeSet.clear(); return; }
@@ -1059,7 +1061,7 @@
         (state.schemeSet.has(key) ? ' picked' : '') +
         (isPrime(t) ? ' prime' : '');
       b.innerHTML = `<span class="s-name">${spec.name}</span>` +
-        `<span class="s-heb">${spec.heb}</span>` +
+        `<span class="s-heb">${spec.heb || spec.hint || ''}</span>` +
         `<span class="s-total">${t.toLocaleString()}</span>`;
       b.addEventListener('click', (e) => {
         pickScheme(key, state.multiScheme || e.ctrlKey || e.metaKey || e.shiftKey);
@@ -1693,11 +1695,11 @@
       const mil = renderMilui(analysis);
       art = mil.svg;
       title = terms().title[depthIx()] +
-        ` — ${schemes()[state.scheme].name} ${schemes()[state.scheme].heb}`;
+        ` — ${schemeTag()}`;
       // one insight entry per scheme pill, in pill order, the selected
       // scheme's block carrying the total drawn on the stage
       facts = Object.entries(schemes()).map(([key, spec]) => ({
-        label: `${terms().short[depthIx()]} · ${spec.name} ${spec.heb}`,
+        label: `${terms().short[depthIx()]} · ${schemeLabel(spec)}`,
         value: key === state.scheme ? mil.total
           : state.miluiDepth === 2 ? G.miluiDmiluiTotal(state.text, key)
           : G.miluiTotal(state.text, key),
@@ -1891,7 +1893,7 @@
       const deep = state.miluiDepth === 2;
       const tm = terms(), dx = depthIx();
       lines.push(`View: ${tm.name[dx]}` +
-        ` ${scheme.name} ${scheme.heb}`, rule);
+        ` ${schemeLabel(scheme)}`, rule);
       let total = 0;
       for (const word of analysis.words.filter((w) => w.script === state.miluiScript)) {
         const rows = [];
@@ -1925,7 +1927,7 @@
         `Digital root: ${G.digitalRoot(total)}`);
       // every scheme's total, matching the scheme pills and the insights card
       lines.push('', `All ${tm.lowLong[dx]} schemes:`,
-        ...Object.entries(schemes()).map(([key, sp]) => `  ${sp.name} ${sp.heb}: ` +
+        ...Object.entries(schemes()).map(([key, sp]) => `  ${schemeLabel(sp)}: ` +
           (deep ? G.miluiDmiluiTotal(state.text, key) : G.miluiTotal(state.text, key))));
     } else {
       const cipherKey = state.cipher[analysis.script] || G.DEFAULT_CIPHER[analysis.script];
@@ -2044,7 +2046,7 @@
     return words.join(' ') +
       (deep ? ` - ${words2.join(' ')}` : '') + ` = ${total}${primeTag(total)}` +
       ` (${terms().name[depthIx()]}` +
-      ` ${scheme.name} ${scheme.heb}) - ${state.text.trim()}`;
+      ` ${schemeLabel(scheme)}) - ${state.text.trim()}`;
   }
   function buildShortLine(analysis) {
     if (state.view === 'compare') {

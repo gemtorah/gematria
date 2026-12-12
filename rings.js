@@ -64,11 +64,13 @@
           title: 'Hebrew עברית', badge: 'Hebrew עברית',
           // a left-to-right mark after each Hebrew word keeps its number
           // on its right: נגלה 26 + נעלם 46
-          split: (r, h) => `נגלה\u200E ${r} + נעלם\u200E ${h}` },
+          split: (r, h) => `נגלה\u200E ${r} + נעלם\u200E ${h}`,
+          revealed: 'נגלה', hidden: 'נעלם' },
     el: { name: ['Onomata', 'Onomata Onomaton'],
           depth: ['ὀνόματα Onomata', 'ὀνόματα ὀνομάτων Onomata²'],
           title: 'Greek Ελληνικά', badge: 'Greek Ελληνικά',
-          split: (r, h) => `revealed ${r} + hidden ${h}` },
+          split: (r, h) => `revealed ${r} + hidden ${h}`,
+          revealed: 'revealed', hidden: 'hidden' },
   };
 
   // the Custom scheme reads the table the studio saved, if any
@@ -151,7 +153,10 @@
   };
   const isPrime = (n) => { const a = G.analyzeNumber(n); return !!(a && a.isPrime); };
   const depthName = () => TERMS[script()].name[state.depth - 1];
-  const schemeName = (key) => `${schemes()[key].name} ${schemes()[key].heb}`;
+  const schemeName = (key) => {
+    const spec = schemes()[key];
+    return spec.heb ? `${spec.name} ${spec.heb}` : spec.name;
+  };
   // the letter table the fillings are valued with, by the studio's short
   // Hebrew tag. It is labelled as values so it can't be read as a second
   // scheme (Standard רגיל · קטן); the regular table is the default and goes
@@ -367,7 +372,7 @@
     const schemeBox = $('schemes');
     schemeBox.innerHTML = '';
     for (const [key, spec] of Object.entries(schemes())) {
-      schemeBox.appendChild(pill(spec.name, spec.heb, analyse(state.text, { scheme: key }).total,
+      schemeBox.appendChild(pill(spec.name, spec.heb || spec.hint, analyse(state.text, { scheme: key }).total,
         key === state.scheme, () => { state.scheme = key; render(); }));
     }
     const values = $('values');
@@ -532,15 +537,26 @@
   });
 
   // the studio's one-line milui form — fillings = total (scheme) - phrase —
-  // with the letter count of the outer ring on a second row
+  // then the split of that total: the phrase itself with its revealed
+  // value, and the hidden letters each name adds (ο → υ, φ → ι) with
+  // theirs; the letter count of the outer ring closes it
   function shortLine(analysis) {
     const spelt = (level) => analysis.words.map((w) => w.letters
       .flatMap((n) => (level === 1 ? [n] : n.kids))
       .map((n) => n.kids.map((kid) => kid.letter).join('')).join(' ')).join(' ');
     const letters = sum(analysis.words.map((w) => w.rings[w.rings.length - 1].cells.length));
+    const terms = TERMS[script()];
+    const phrase = analysis.words.map((w) => w.raw).join(' ');
+    // the hidden letters of the outer ring, name by name: each name of the
+    // ring beneath it without the letters that are still revealed
+    const hidden = analysis.words.map((w) => w.rings[state.depth - 1].cells
+      .map((n) => n.kids.filter((kid) => !kid.revealed).map((kid) => kid.letter).join(''))
+      .filter(Boolean).join(' ')).join(' ');
     return spelt(1) + (state.depth === 2 ? ` - ${spelt(2)}` : '') +
       ` = ${analysis.total}${primeTag(analysis.total)}` +
       ` (${depthName()} ${schemeName(state.scheme)}${tableName(analysis.spec)}) - ${state.text.trim()}` +
+      `\n${phrase} - ${terms.revealed} ${sum(analysis.words.map((w) => w.revealed))}` +
+      `\n${hidden} - ${terms.hidden} ${sum(analysis.words.map((w) => w.hidden))}` +
       `\nLetters: ${letters}`;
   }
   $('copy-line').addEventListener('click', async (e) => {

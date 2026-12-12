@@ -52,11 +52,14 @@
     'ψ': { default: 'ψι' }, 'ω': { default: 'ω' },
   };
 
-  // `heb` is the scheme's tag in its own script, the slot the Hebrew schemes
-  // fill with ע״ב / ס״ג. A further attested spelling would be a new variant
+  // The Hebrew schemes carry a tag in their own script (ע״ב / ס״ג) that is
+  // part of their name; the one Greek scheme is named plainly, Byzantine,
+  // and its `hint` — the spellings that set it apart — shows on the scheme
+  // pill only. A further attested spelling would be a new variant
   // key in the inventory and a scheme naming it in `spellings`.
   const GREEK_SCHEMES = {
-    byzantine: { name: 'Byzantine', heb: 'εἶ · οὖ · κάππα · λάμδα', value: null, spellings: {} },
+    byzantine: { name: 'Byzantine', heb: '', hint: 'εἶ · οὖ · κάππα · λάμδα', value: null,
+                 spellings: {} },
   };
   const GREEK_DEFAULT_SCHEME = 'byzantine';
 

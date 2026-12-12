@@ -573,7 +573,7 @@
   for (const [key, spec] of Object.entries(G.SCHEMES)) {
     const o = document.createElement('option');
     o.value = key;
-    o.textContent = `${spec.name} ${spec.heb}`;
+    o.textContent = spec.heb ? `${spec.name} ${spec.heb}` : spec.name;
     schemeSel.appendChild(o);
   }
   schemeSel.value = state.scheme;
