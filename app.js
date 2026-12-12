@@ -2473,7 +2473,7 @@
         const words = sel.trim().split(/\s+/).filter(Boolean);
         if (!words.length) return;
         remember(ta);
-        ta.setRangeText(words.map(expand).join(' '), start, end, 'select');
+        ta.setRangeText(words.map(expand).filter(Boolean).join(' '), start, end, 'select');
         commit(ta);
       });
     });
@@ -2487,6 +2487,15 @@
   bindWordKey('.insert-ratzo', ratzoExpand);
   bindWordKey('.insert-sulam', sulamExpand);
   bindWordKey('.insert-milui', miluiExpand);
+  // נעלם key: every letter is written as the hidden letters of its name —
+  // the name without its first letter — under the chosen scheme (יהוה → וד
+  // א יו א), so any cipher can then be run on the hidden letters alone. A
+  // letter that is its own whole name (υ) leaves nothing behind.
+  const neelamExpand = (word) => achorTokens(word).map((t) => {
+    const hidden = G.hiddenPart(t, state.scheme);
+    return hidden == null ? t : hidden;
+  }).filter(Boolean).join(' ');
+  bindWordKey('.insert-neelam', neelamExpand);
 
   $('chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');

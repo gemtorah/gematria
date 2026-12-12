@@ -447,7 +447,7 @@
       const words = sel.trim().split(/\s+/).filter(Boolean);
       if (!words.length) return;
       remember(ta);
-      ta.setRangeText(words.map(expand).join(' '), start, end, 'select');
+      ta.setRangeText(words.map(expand).filter(Boolean).join(' '), start, end, 'select');
       commit(ta);
     });
   };
@@ -469,6 +469,14 @@
   });
   bindWordKey('.insert-milui', (word) =>
     tokens(word).map((t) => G.chooseSpelling(t, state.scheme) || t).join(' '));
+  // נעלם key: every letter is written as the hidden letters of its name —
+  // the name without its first letter — under the chosen scheme (יהוה → וד
+  // א יו א), so any cipher can then be run on the hidden letters alone. A
+  // letter that is its own whole name (υ) leaves nothing behind.
+  bindWordKey('.insert-neelam', (word) => tokens(word).map((t) => {
+    const hidden = G.hiddenPart(t, state.scheme);
+    return hidden == null ? t : hidden;
+  }).filter(Boolean).join(' '));
 
   /* ---- export ---------------------------------------------------------------- */
   const safeName = () =>
